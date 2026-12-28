@@ -180,11 +180,63 @@ async function run(b, n) {
     await Promise.all(pages.map((p) => p.close()))
   }
 }
+async function runLocal(b) {
+  const p = await b.newPage({ viewport: { width: 375, height: 812 } })
+  const requests = []
+  p.on('request', r => { if (r.url().startsWith('https://ppng.io/')) requests.push(r.url()) })
+  p.on('pageerror', e => errors.push(e.message))
+  try {
+    await p.goto(url)
+    await p.getByRole('link', { name: /Pass & Play/ }).click()
+    await p.selectOption('[name=count]', '3')
+    await p.selectOption('[name=mode]', 'Typed')
+    await p.selectOption('[name=final]', 'false')
+    await form(p, 'setup')
+    let spy
+    for (let i = 0; i < 3; i++) {
+      await phase(p, 'Pass the device')
+      assert.equal(await p.locator('.role h2').count(), 0)
+      await click(p, 'reveal')
+      if (await p.locator('.role h2').innerText() === 'Imposter')
+        spy = await p.locator('main h2').first().innerText()
+      await click(p, 'confirm')
+    }
+    assert.ok(spy)
+    for (let i = 0; i < 3; i++) {
+      await phase(p, 'Pass the device')
+      await click(p, 'reveal')
+      await form(p, 'clue', 'Sample clue ' + i)
+    }
+    await phase(p, 'Discuss the clues')
+    await click(p, 'vote')
+    for (let i = 0; i < 3; i++) {
+      await phase(p, 'Pass the device')
+      await click(p, 'reveal')
+      const voter = await p.locator('main h2').first().innerText()
+      assert.equal(await p.locator('.role h2').count(), 0)
+      const target = voter === spy ? ['Player 1','Player 2','Player 3'].find(n=>n!==spy) : spy
+      await p.getByLabel(target, { exact: true }).check()
+      await form(p, 'vote')
+    }
+    await phase(p, 'Ordinary players win')
+    await click(p, 'rematch')
+    await phase(p, 'Pass the device')
+    assert.equal(await p.locator('.role h2').count(), 0)
+    await p.reload()
+    await phase(p, 'Pass & Play')
+    assert.deepEqual(requests, [])
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    console.log('Local one-device round, private handoffs, rematch and reload verified')
+  } finally {
+    await p.close()
+  }
+}
 ;(async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   try {
     for (const size of real ? [process.env.PUBLIC_SIZE === '6' ? 6 : 3] : [3, 6, 12])
       await run(b, size)
+    if (!real) await runLocal(b)
     assert.deepEqual(errors, [])
   } finally {
     await b.close()
