@@ -16,6 +16,8 @@ See [rules and scoring](docs/rules.md), [architecture and protocol](docs/archite
 
 Choose **Pass & Play — one device** on the home screen. Enter 3–12 names and choose the settings. Pass the phone or tablet to the person named on the black screen. Only that player should tap their name to reveal their turn. **Hide my screen** or switching away from a private turn restores the black screen. Type clues or confirm spoken clues, discuss as a group or type shared messages, then vote privately. Results and session scores appear together. The next round keeps the same players.
 
+For a custom round, choose **Custom** under Word source and enter the nickname of a separate word setter (not one of the 3–12 active players). The setter privately enters a word and related hint before each round, then passes the device. They do not receive a role, give clues, vote or appear on the scoreboard. Choose Random for the original automatic word bank mode.
+
 Local rounds are untimed. The local page makes no relay requests and keeps game state only in memory; reloading or leaving the page ends the session. Once loaded, it can continue without a network connection. A fresh offline page load is not guaranteed. The mode assumes players honour the handoff screen; it cannot prevent someone with access to the device or developer tools from inspecting state.
 
 ## Run locally
