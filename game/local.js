@@ -1,4 +1,4 @@
-import { room, add, check, clean, defaults } from './room.js'
+import { emptyRoom, player, check, clean, defaults } from './room.js'
 import { action, apply, project } from './engine.js'
 import { customKey } from './words.js'
 
@@ -17,39 +17,54 @@ function customEntry(answer, related) {
   return { id, word, hint, aliases: [], category: 'Custom' }
 }
 
-export function localGame(names, settings = {}, masterName = null) {
-  check(Array.isArray(names) && names.length >= 3 && names.length <= 12, 'Enter 3–12 players.')
-  // The Game Master is a handoff name only. Never allocate a player ID.
-  const master = masterName === null ? null : clean(masterName, 18)
-  if (master) {
-    const key = nameKey(master)
-    check(
-      !names.some((name) => nameKey(clean(name, 18)) === key),
-      'The Game Master must not also be an active player.',
-    )
-  }
-  const s = room(names[0], {
+export function localGame(names, settings = {}, source = 'Random') {
+  check(source === 'Random' || source === 'Custom', 'Choose a word source.')
+  const custom = source === 'Custom'
+  check(Array.isArray(names), 'Enter participant names.')
+  const capacity = names.length - Number(custom)
+  check(
+    capacity >= 3 && capacity <= 12,
+    custom ? 'Enter 4–13 participants including the Game Master.' : 'Enter 3–12 players.',
+  )
+
+  // Each person owns one record for the session. The engine sees only the
+  // active subset, so assignment, voting and scoring all exclude the master.
+  const roster = names.map((name, i) => player(!custom && i === 0 ? 'host' : 'local-' + i, name))
+  check(
+    new Set(roster.map((p) => nameKey(p.name))).size === roster.length,
+    'Use a different name for each participant.',
+  )
+  const s = emptyRoom({
     ...defaults,
     ...settings,
-    capacity: names.length,
+    capacity,
     clueTime: 0,
     discussion: 0,
-    ...(master ? { category: 'Random', hint: 'Related word' } : {}),
+    ...(custom ? { category: 'Random', hint: 'Related word' } : {}),
   })
-  names.slice(1).forEach((name, i) => add(s, 'local-' + (i + 1), name))
   let shown = false
+  let master
   const send = (id, type, value, entry) => apply(s, id, action(s, type, value), clock, entry)
   const start = (entry) => {
-    for (const p of s.players) if (p.id !== 'host') send(p.id, 'ready', true)
-    send('host', 'start', undefined, entry)
+    for (const p of s.players) p.ready = true
+    send(s.localController, 'start', undefined, entry)
     shown = false
+  }
+  function prepareRound() {
+    // In the lobby s.round counts completed rounds. Hiding or retrying a
+    // private entry never advances the rotation.
+    master = custom ? roster[s.round % roster.length] : null
+    s.players = roster.filter((p) => p !== master)
+    s.localController = s.players[0].id
+    shown = false
+    if (!custom) start()
   }
   const seat = () =>
     ['Role', 'Clues', 'Voting', 'Final guess'].includes(s.phase) ? s.wait[0] : null
   const choosing = () => !!master && s.phase === 'Lobby'
   function view() {
     if (choosing())
-      return { phase: 'Choose word', round: s.round + 1, handoff: !shown, name: master }
+      return { phase: 'Choose word', round: s.round + 1, handoff: !shown, name: master.name }
     const id = seat()
     const base = { phase: s.phase, round: s.round }
     if (id && !shown)
@@ -58,7 +73,7 @@ export function localGame(names, settings = {}, masterName = null) {
         handoff: true,
         name: s.players.find((p) => p.id === id).name,
       }
-    const v = project(s, id || 'host')
+    const v = project(s, id || s.localController)
     delete v.deadline
     if (!id || !['Role', 'Clues'].includes(s.phase)) {
       delete v.role
@@ -66,9 +81,14 @@ export function localGame(names, settings = {}, masterName = null) {
       delete v.hint
     }
     if (!id) v.id = null
+    if (custom && s.phase === 'Results') {
+      v.sessionPlayers = structuredClone(roster)
+      v.master = master.name
+      v.nextMaster = roster[s.round % roster.length].name
+    }
     return { ...v, handoff: false }
   }
-  if (!master) start()
+  prepareRound()
   return {
     view,
     reveal() {
@@ -97,18 +117,15 @@ export function localGame(names, settings = {}, masterName = null) {
     },
     vote() {
       check(s.phase === 'Discussion')
-      send('host', 'end')
+      send(s.localController, 'end')
       shown = false
     },
     rematch() {
       check(s.phase === 'Results')
-      send('host', 'rematch')
-      shown = false
-      if (master) {
-        // Never prefill a new round or retain the previous answer in the lobby.
-        delete s.entry
-        delete s.guess
-      } else start()
+      send(s.localController, 'rematch')
+      delete s.entry
+      delete s.guess
+      prepareRound()
     },
   }
 }

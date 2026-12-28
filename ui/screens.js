@@ -88,7 +88,7 @@ function controls(v, host) {
   switch (v.phase) {
     case 'Clues':
       return `<h3>${seq ? (mine ? 'Your turn' : person(v, v.wait[0]) + ' has the floor') : 'Everyone gives a clue'}</h3>
-        <p>Clue ${v.pass} of ${s.passes} · ${seq ? 'Sequential' : 'Revealed together'}</p>
+        <p class="clue-progress">Clue Round ${v.pass} of ${s.passes} · ${seq ? 'Sequential' : 'Revealed together'}</p>
         ${
           mine
             ? `${s.mode !== 'Spoken' ? `<form id="clue">${field('text', 'Your clue', 48, 'Type a subtle clue…')}${submit('Submit clue', 'send')}</form>` : ''}

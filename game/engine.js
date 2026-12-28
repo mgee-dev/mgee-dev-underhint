@@ -33,7 +33,14 @@ function start(s, now, localEntry) {
   phase(s, 'Role', 30, now, [...ids])
 }
 function nextPass(s, now) {
-  if (s.pass === s.settings.passes) return phase(s, 'Discussion', s.settings.discussion, now)
+  if (s.pass === s.settings.passes) {
+    check(
+      s.pass >= 2 &&
+        s.clues.length === s.pass &&
+        s.clues.every((pass) => pass.length === s.order.length),
+    )
+    return phase(s, 'Discussion', s.settings.discussion, now)
+  }
   s.pass++
   s.clues.push([])
   s.remaining = [...s.order]
@@ -99,14 +106,14 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
     a.stage === s.stage && Number.isSafeInteger(a.rev) && a.rev >= 0 && a.rev <= s.rev,
     'The game moved on. Try again.',
   )
-  const host = id === 'host',
+  const host = id === (s.localController ?? 'host'),
     v = a.value
   switch (s.phase + '/' + a.type) {
     case 'Lobby/settings':
       check(host)
       validate(v, s.players.length)
       s.settings = v
-      for (const guest of s.players) guest.ready = guest.id === 'host'
+      for (const guest of s.players) guest.ready = guest.id === id
       s.stage++
       break
     case 'Lobby/kick':
@@ -150,7 +157,7 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
     case 'Results/rematch':
       check(host)
       phase(s, 'Lobby', 0, now)
-      for (const guest of s.players) guest.ready = guest.id === 'host'
+      for (const guest of s.players) guest.ready = guest.id === id
       break
     default:
       check(false)

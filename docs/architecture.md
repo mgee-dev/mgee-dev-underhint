@@ -6,6 +6,16 @@ Native ES modules run in each browser. The host is the sole authority. game/room
 
 The state machine runs Lobby → Role → Clues → Discussion → Voting → optional Final guess → Results → Lobby. A revision increases with mutations. A stage counter changes at phase boundaries, settings changes and each new clue turn or pass. Concurrent votes, ready checks and submissions may share a prior revision within one stage. A future revision, wrong stage, invalid seat, wrong role, invalid command, out-of-turn action or duplicate vote cannot commit. Each action has a UUID. The host keeps the most recent 128 accepted IDs per seat and validates phase rules independently. The synchronous transition to Results scores once.
 
+## Clue passes
+
+Both modes use the same engine. Room validation accepts two passes (default) or three. Starting a game draws one set of roles, word, hint and turn order. Each pass resets the remaining seats and starts a new stage. A clue, spoken confirmation, skip or timeout resolves one seat. Only the current simultaneous pass stays hidden. The engine checks pass completion before entering Discussion, the only phase that allows opening a vote. A restored online host upgrades legacy one-pass settings to two without discarding the current stage, submissions or outstanding actions. Games already past Clues keep their phase.
+
+## Pass & Play
+
+`game/local.js` owns an in-memory roster with stable IDs and statistics. In Custom mode, the completed game count modulo roster length selects the next Game Master. The first participant starts. Only the other 3–12 records enter the engine, so regular role selection, chat, votes and scoring cannot include the Game Master. The first active seat issues local control actions. Online authority remains with the host.
+
+At Results the local view adds a copy of the full scoreboard and names the current and next Game Masters. Rematch clears the last answer and guess before asking for a new entry. Hiding, repeating an invalid entry or changing clue passes never advances the rotation. Private handoffs expose only the phase, round, name and cover flag. The UI replaces private content with a single name button on black. No local game state is stored or relayed.
+
 ## Joining
 
 Protocol v1 uses HTTPS Piping Server at ppng.io. One GET pairs with one POST. The browser omits cookies, cache and referrer, disallows redirects and bounds frame reads to 64 KiB. Both ends drain POST status streams. No room code is placed in a URL. SHA-512 over domain-separated secret material provides separate path and AES key bytes.
