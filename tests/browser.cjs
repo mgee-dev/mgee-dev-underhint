@@ -42,7 +42,26 @@ const form = async (p, id, text) => {
   await p.locator('#' + id + ' button').click()
 }
 const phase = (p, title) => p.getByRole('heading', { name: title, exact: true }).first().waitFor()
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+async function departures(pages) {
+  const [host, guest] = pages
+  await click(guest, 'leave')
+  await click(guest, 'exit')
+  await guest.locator('[data-do="create"]').waitFor()
+  await host.getByText('Agent 1', { exact: true }).waitFor({ state: 'detached' })
+  assert.equal(await host.locator('.row').count(), pages.length - 1)
+  await click(host, 'leave')
+  await click(host, 'exit')
+  await Promise.all(
+    pages.map(async (p) => {
+      await p.locator('[data-do="create"]').waitFor()
+      assert.equal(
+        await p.evaluate(() => sessionStorage.getItem('underhint:' + location.pathname)),
+        null,
+      )
+    }),
+  )
+  console.log(pages.length, 'players verified leave, closure and cleanup')
+}
 async function run(b, n) {
   rooms.clear()
   const pages = await Promise.all(
@@ -61,6 +80,20 @@ async function run(b, n) {
   )
   const [h, ...guests] = pages
   try {
+    if (!real && n === 3) {
+      await h.evaluate(() =>
+        sessionStorage.setItem(
+          'underhint:' + location.pathname,
+          JSON.stringify({ version: 1, expires: 1, pending: { id: 'expired' } }),
+        ),
+      )
+      await h.reload()
+      await h.getByText(/last action could not be confirmed/).waitFor()
+      assert.equal(
+        await h.evaluate(() => sessionStorage.getItem('underhint:' + location.pathname)),
+        null,
+      )
+    }
     await click(h, 'create')
     await h.fill('[name=name]', 'Host')
     await h.click('summary')
@@ -81,7 +114,10 @@ async function run(b, n) {
     )
     await h.getByRole('button', { name: 'Start game' }).waitFor()
     console.log(n, 'players connected', real ? 'public' : 'simulated')
-    if (real && process.env.FULL_ROUND !== '1') return
+    if (real && process.env.FULL_ROUND !== '1') {
+      await departures(pages)
+      return
+    }
     await click(h, 'start')
     await Promise.all(pages.map((p) => phase(p, 'Private role')))
     const roles = await Promise.all(pages.map((p) => p.innerText('.role h2')))
@@ -124,6 +160,7 @@ async function run(b, n) {
     await click(h, 'rematch')
     await Promise.all(pages.map((p) => phase(p, 'Room lobby')))
     console.log(n, 'players completed typed round and rematch')
+    await departures(pages)
   } catch (e) {
     console.error(
       'Phases',
@@ -146,7 +183,8 @@ async function run(b, n) {
 ;(async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   try {
-    for (const size of real ? [3] : [3, 6, 12]) await run(b, size)
+    for (const size of real ? [process.env.PUBLIC_SIZE === '6' ? 6 : 3] : [3, 6, 12])
+      await run(b, size)
     assert.deepEqual(errors, [])
   } finally {
     await b.close()

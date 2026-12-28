@@ -1,3 +1,5 @@
+import { action, apply } from '../game/engine.js'
+import { defaults } from '../game/room.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { channel, pair, exchange, code, token, validCode } from '../net/crypto.js'
@@ -182,4 +184,323 @@ test('concurrent joins, guest loss, other guest progresses, reconnect, stale vie
   } finally {
     for (const c of clients) c?.close()
   }
+})
+
+test('a sync request cannot replace an action queued behind an unreceipted frame', async () => {
+  const { io } = memory(),
+    key = await channel(token()),
+    seen = []
+  const guest = wire(
+    io,
+    key,
+    false,
+    initial(),
+    callbacks(() => {}),
+  )
+  const action = { id: crypto.randomUUID(), type: 'clue', value: 'Winter' }
+  guest.send({ sync: 'first' })
+  guest.send({ action })
+  guest.send({ sync: 'second' })
+  const host = wire(
+    io,
+    key,
+    true,
+    initial(),
+    callbacks((v) => seen.push(v)),
+  )
+  try {
+    await until(() => guest.idle())
+    assert.deepEqual(
+      seen.filter((v) => v.action).map((v) => v.action),
+      [action],
+    )
+    assert.equal(seen.at(-1).sync, 'second')
+  } finally {
+    guest.close()
+    host.close()
+  }
+})
+
+// Hold selected encrypted POSTs before pairing. Reloading cancels outstanding
+// requests. The virtual clock advances host deadlines without long sleeps.
+async function table(t) {
+  const relay = memory(),
+    held = new Map()
+  const clients = [],
+    records = [],
+    views = [],
+    exits = [],
+    notices = []
+  let time = Date.now()
+  const now = () => time
+  const io = async (path, body, signal) => {
+    if (body && held.has(path)) {
+      const gate = held.get(path)
+      await Promise.race([
+        gate.done,
+        new Promise((_, reject) => {
+          if (signal.aborted) reject(Error())
+          else signal.addEventListener('abort', () => reject(Error()), { once: true })
+        }),
+      ])
+    }
+    return relay.io(path, body, signal)
+  }
+  function hold(path) {
+    const gate = Promise.withResolvers()
+    held.set(path, { done: gate.promise })
+    return () => {
+      held.delete(path)
+      gate.resolve()
+    }
+  }
+  async function connect(i, d) {
+    records[i] = d
+    clients[i] = await session(d, {
+      io,
+      now,
+      save: (s) => (records[i] = structuredClone(s)),
+      render: (v) => (views[i] = v),
+      exit: (reason) => (exits[i] = reason),
+      notify: (msg) => notices.push(msg),
+    })
+  }
+  t.after(() => clients.forEach((c) => c.close()))
+  const h = hostRoom('Host', { ...defaults, mode: 'Typed', system: 'Simultaneous', clueTime: 0 })
+  await connect(0, h)
+  await Promise.all([1, 2].map(async (i) => connect(i, await joinRoom('Guest ' + i, h.code))))
+  await until(() =>
+    [1, 2].every((i) => views[i]?.status === 'Connected' && views[i].view.players.length === 3),
+  )
+  const [id, other] = [1, 2].map((i) => views[i].view.id)
+  const prefix = (await channel(h.peers[id].secret)).prefix
+  const settled = () =>
+    until(() =>
+      [1, 2].every((i) => {
+        const guest = records[i].peer.wire,
+          host = records[0].peers[views[i].view.id].wire
+        return (
+          !guest.active &&
+          !guest.next &&
+          !host.active &&
+          !host.next &&
+          !views[i].pending &&
+          views[i].view.rev === records[0].game.rev
+        )
+      }),
+    )
+  await settled()
+  const play = (seat, type, value) => apply(h.game, seat, action(h.game, type, value), now())
+  async function setup(phase) {
+    play(id, 'ready', true)
+    play(other, 'ready', true)
+    play('host', 'start')
+    h.game.spies = [id] // deterministic imposter, before any role projection
+    play(other, 'confirm')
+    if (phase !== 'Role') {
+      play(id, 'confirm')
+      play('host', 'confirm')
+      for (const seat of h.game.order) play(seat, 'clue', 'Fixture')
+      play('host', 'end')
+      play(other, 'vote', id)
+      if (phase === 'Final guess') play(id, 'vote', other)
+      clients[0].command('vote', id)
+    } else clients[0].command('confirm')
+    await until(() => views[1].view.phase === phase)
+    await settled()
+  }
+  async function reload(...indices) {
+    for (const i of indices) clients[i].close()
+    for (const i of indices) await connect(i, structuredClone(records[i]))
+  }
+  return {
+    io,
+    h,
+    clients,
+    records,
+    views,
+    exits,
+    notices,
+    id,
+    other,
+    prefix,
+    relay,
+    hold,
+    setup,
+    reload,
+    advance: (ms) => (time += ms),
+    settled,
+  }
+}
+
+test('clue queued behind a lost confirmation receipt survives guest refresh', async (t) => {
+  const { h, clients, records, views, id, prefix, hold, setup, reload } = await table(t)
+  await setup('Role')
+  const release = hold(prefix + 'up-ack')
+  clients[1].command('confirm')
+  await until(() => views[1].view.phase === 'Clues' && !views[1].pending)
+  clients[1].command('clue', 'Winter')
+  const original = records[1].pending.id
+  assert.equal(records[1].peer.wire.next.action.id, original)
+  await reload(1)
+  release()
+  await until(() => views[1].status === 'Connected' && !views[1].pending)
+  assert.deepEqual(h.game.clues[0], [{ id, text: 'Winter' }])
+  assert.equal(h.peers[id].reply.id, original)
+})
+
+test('vote committed before dropped receipt and lost snapshot survives both reloads', async (t) => {
+  const { clients, records, views, id, other, prefix, hold, relay, setup, reload } = await table(t)
+  await setup('Voting')
+  const release = hold(prefix + 'down')
+  relay.fail.add(prefix + 'up-ack')
+  clients[1].command('vote', other)
+  const original = records[1].pending.id
+  await until(() => !relay.fail.has(prefix + 'up-ack') && records[0].game.phase === 'Final guess')
+  await reload(0, 1)
+  release()
+  await until(() => views[1].status === 'Connected' && !views[1].pending)
+  assert.equal(views[1].view.phase, 'Final guess')
+  assert.equal(records[0].game.votes[id], other)
+  assert.deepEqual(
+    records[0].game.seen[id].filter((x) => x === original),
+    [original],
+  )
+  assert.equal(records[0].peers[id].reply.error, undefined)
+})
+
+test('unresolved final guess restored without a wire entry settles before sync receipt', async (t) => {
+  const { h, clients, records, views, id, prefix, hold, setup, reload } = await table(t)
+  await setup('Final guess')
+  const unblock = hold(prefix + 'up')
+  clients[1].command('guess', h.game.entry.word)
+  const original = records[1].pending.id
+  clients[1].close()
+  // A legacy checkpoint after sync had superseded the only queued command.
+  const wireState = records[1].peer.wire
+  wireState.active = null
+  wireState.sent--
+  unblock()
+  const release = hold(prefix + 'up-ack')
+  await reload(1)
+  await until(() => views[1].status === 'Connected' && !views[1].pending)
+  assert.equal(h.peers[id].reply.id, original)
+  assert.equal(h.game.phase, 'Results')
+  assert.equal(h.game.players.find((p) => p.id === id).steals, 1)
+  assert.ok(records[1].peer.wire.active)
+  release()
+  await until(() => !records[1].peer.wire.active)
+  assert.ok(h.game.players.every((p) => p.rounds === 1))
+})
+
+test('late vote is explicitly rejected after interruption and host deadline', async (t) => {
+  const { clients, views, notices, prefix, hold, setup, advance, other } = await table(t)
+  await setup('Voting')
+  const release = hold(prefix + 'up')
+  clients[1].command('vote', other)
+  advance(46000)
+  await until(() => views[0].view.phase === 'Final guess')
+  release()
+  await until(() => !views[1].pending)
+  assert.match(notices.join(' '), /game moved on/i)
+})
+
+test('explicit guest leave frees a seat and host closure reaches remaining guest', async (t) => {
+  const { clients, h, exits, id } = await table(t)
+  await clients[1].leave()
+  assert.ok(!h.game.players.some((p) => p.id === id))
+  await clients[0].leave()
+  assert.match(exits[2], /host closed/i)
+  assert.throws(() => clients[0].command('start'))
+})
+
+test('abandoned handshake expires without occupying a full recovery window', async (t) => {
+  const { io, h, hold, advance } = await table(t)
+  const abandoned = await joinRoom('Abandoned', h.code)
+  const channelKey = await channel(h.code)
+  hold(channelKey.prefix + 'join-' + abandoned.nonce)
+  // Use the same relay via a real guest while its bootstrap reply is blocked.
+  const guest = await session(abandoned, { io, render() {}, save() {}, exit() {}, notify() {} })
+  t.after(() => guest.close())
+  await until(() => h.game.players.length === 4)
+  guest.close()
+  advance(91000)
+  await until(() => h.game.players.length === 3)
+})
+
+test('offline seat cannot stall unlimited clues, voting, scoring or the next lobby', async (t) => {
+  const { h, clients, views, id, other, setup, advance, settled } = await table(t)
+  await setup('Role')
+  clients[1].command('confirm')
+  await until(() => views[2].view.phase === 'Clues')
+  await settled()
+  clients[1].close()
+  const seat = h.game.players.find((p) => p.id === id)
+  h.peers[id].last -= 31000
+  await until(() => !seat.online)
+  clients[0].command('clue', 'Sample A')
+  clients[2].command('clue', 'Sample B')
+  await until(() => h.game.clues[0].length === 2)
+  seat.offlineSince -= 30001
+  await until(() => views[2].view.phase === 'Discussion')
+  assert.equal(h.game.clues[0].find((c) => c.id === id).text, 'Skipped')
+  h.peers[id].last -= 600000
+  await until(() => h.peers[id].closed)
+  h.peers[id].retired -= 60001
+  await until(() => !h.peers[id])
+  clients[0].command('end')
+  await until(() => views[2].view.phase === 'Voting')
+  clients[2].command('vote', 'host')
+  clients[0].command('vote', other)
+  await until(() => Object.keys(h.game.votes).length === 2)
+  advance(45001)
+  await until(() => views[2].view.phase === 'Results')
+  assert.ok(h.game.players.every((p) => p.rounds === 1))
+  clients[0].command('rematch')
+  await until(() => views[2].view.phase === 'Lobby')
+  assert.deepEqual(h.game.players.map((p) => p.id).sort(), ['host', other].sort())
+})
+
+test('mid-round explicit departure preserves results but frees the next lobby', async (t) => {
+  const { h, clients, views, id, setup } = await table(t)
+  await setup('Final guess')
+  await clients[2].leave()
+  assert.equal(h.game.players.length, 3)
+  clients[1].command('guess', h.game.entry.word)
+  await until(() => views[0].view.phase === 'Results')
+  clients[0].command('rematch')
+  assert.deepEqual(h.game.players.map((p) => p.id).sort(), ['host', id].sort())
+})
+
+test('host departure has a shared timeout even if one guest cannot receive it', async (t) => {
+  const { clients, exits } = await table(t)
+  clients[1].close()
+  const start = Date.now()
+  await clients[0].leave()
+  assert.ok(Date.now() - start < 3500)
+  assert.match(exits[2], /host closed/i)
+  assert.throws(() => clients[0].command('start'))
+})
+
+test('guest can leave with a pending action and never resurrects its lobby seat', async (t) => {
+  const { h, clients, records, id, hold, prefix } = await table(t)
+  const release = hold(prefix + 'up')
+  clients[1].command('ready', true)
+  assert.ok(records[1].pending)
+  const exiting = clients[1].leave()
+  release()
+  await exiting
+  assert.ok(!h.game.players.some((p) => p.id === id))
+  assert.throws(() => clients[1].command('ready', false))
+})
+
+test('one-way loss cannot extend an unresolved action forever', async (t) => {
+  const { clients, views, exits, advance, prefix, hold } = await table(t)
+  hold(prefix + 'up')
+  clients[1].command('ready', true)
+  advance(31000)
+  await until(() => views[1].status === 'Reconnecting')
+  advance(600000)
+  await until(() => exits[1])
+  assert.match(exits[1], /could not be confirmed/)
 })

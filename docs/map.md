@@ -16,7 +16,7 @@
 | [net/session.js](../net/session.js) | game/engine.js, game/room.js, net/crypto.js, net/pipe.js, net/wire.js, net/protocol.js |
 | [net/wire.js](../net/wire.js) | net/pipe.js |
 | [tests/game.test.js](../tests/game.test.js) | game/room.js, game/engine.js, game/words.js, game/roles.js, net/protocol.js, game/scoring.js |
-| [tests/network.test.js](../tests/network.test.js) | net/crypto.js, net/wire.js, net/pipe.js, net/session.js, net/protocol.js |
+| [tests/network.test.js](../tests/network.test.js) | game/engine.js, game/room.js, net/crypto.js, net/wire.js, net/pipe.js, net/session.js, net/protocol.js |
 | [tests/public.js](../tests/public.js) | net/session.js |
 | [ui/components.js](../ui/components.js) | game/room.js |
 | [ui/main.js](../ui/main.js) | ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/crypto.js, net/session.js, net/recovery.js |

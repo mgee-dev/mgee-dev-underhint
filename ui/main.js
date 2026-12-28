@@ -180,8 +180,16 @@ document.addEventListener('click', async (e) => {
           `<p>${current.host ? 'This ends the game for everyone.' : 'Your seat cannot be recovered after leaving.'}</p>${btn('exit', current.host ? 'Close room' : 'Leave room', '', 'danger')}${btn('close', 'Cancel', '', 'plain')}`,
         )
       case 'exit':
-        connection?.leave()
-        return end()
+        if (!sessionKey) return
+        // Forget this seat immediately, including on a refresh during departure.
+        sessionKey = null
+        try {
+          clear()
+          await connection?.leave()
+        } finally {
+          end()
+        }
+        return
       case 'scores':
         return modal(a, 'Scoreboard', scores(v))
       case 'role':
