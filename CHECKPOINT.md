@@ -1,0 +1,1 @@
+Harness ready. Empty local repository with review branch. Read Dead Relay online-engine.md, relay.js, relay-wire.js and view boundary. Use native modules, host-only rules and independent encrypted pipes. Playwright and Chromium available. Graphify needs a connected repository. Context Mode absent. Next build rules, relay, screens, tests and deployment notes.
