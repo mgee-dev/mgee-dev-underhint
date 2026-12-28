@@ -6,6 +6,7 @@ export const home = `<div class="art"></div><section class="hero">
 <h1>UNDER<span>HINT</span></h1>
 <p>Give a clue. Blend in. Find the imposter.</p>
 <div class="actions">${btn('create', 'Create room', 'plus', 'primary')}${btn('join', 'Join room', 'enter')}</div>
+<p class="local-entry"><a class="local-link" href="./local.html">Pass &amp; Play — one device</a></p>
 <div class="facts"><span>${icon('users')}3–12 players</span><span>${icon('time')}5–10 min</span><span>${icon('chat')}Text or voice</span></div>
 </section>`
 

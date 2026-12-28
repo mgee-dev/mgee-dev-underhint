@@ -12,6 +12,12 @@ A private-room social deduction game for 3–12 players. Give a clue, compare no
 
 See [rules and scoring](docs/rules.md), [architecture and protocol](docs/architecture.md), [security limits](docs/security.md) and the [module map](docs/map.md).
 
+## Pass & Play (one device)
+
+Choose **Pass & Play — one device** on the home screen. Enter 3–12 names and choose the settings. Pass the phone or tablet to the person named on the black screen. Only that player should tap their name to reveal their turn. **Hide my screen** or switching away from a private turn restores the black screen. Type clues or confirm spoken clues, discuss as a group or type shared messages, then vote privately. Results and session scores appear together. The next round keeps the same players.
+
+Local rounds are untimed. The local page makes no relay requests and keeps game state only in memory; reloading or leaving the page ends the session. Once loaded, it can continue without a network connection. A fresh offline page load is not guaranteed. The mode assumes players honour the handoff screen; it cannot prevent someone with access to the device or developer tools from inspecting state.
+
 ## Run locally
 
 Use Node 22+ and Python 3. Run `npm start` in this directory, then open <http://localhost:3000/>. Use separate tabs for each seat. The game requires Web Crypto on HTTPS or localhost. HTTP on a LAN address will not work for play. Always use a static server. No npm install is required for the game or unit tests.

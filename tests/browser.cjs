@@ -180,11 +180,102 @@ async function run(b, n) {
     await Promise.all(pages.map((p) => p.close()))
   }
 }
+async function runLocal(b, final) {
+  const viewport = final ? { width: 768, height: 1024 } : { width: 375, height: 812 }
+  const p = await b.newPage({ viewport, isMobile: true, hasTouch: true })
+  const requests = []
+  const names = ['Alex & Jo', 'Player 2', 'Player 3']
+  const player = () => p.locator('main h2').first().textContent()
+  async function covered(expected) {
+    const button = p.locator('[data-do=reveal]')
+    await button.waitFor()
+    const label = await button.textContent()
+    assert.ok(names.includes(label))
+    if (expected) assert.equal(label, expected)
+    assert.equal((await p.locator('body').innerText()).trim(), label)
+    assert.equal(await p.locator('main > *').count(), 1)
+    assert.equal(await p.locator('main input, main .role, main .local-board').count(), 0)
+    assert.equal(await p.locator('body').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(0, 0, 0)')
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    return label
+  }
+  async function reveal(expected) {
+    const label = await covered(expected)
+    await p.getByRole('button', { name: label, exact: true }).tap()
+    assert.equal(await player(), label)
+    return label
+  }
+  p.on('request', r => { if (r.url().startsWith('https://ppng.io/')) requests.push(r.url()) })
+  p.on('pageerror', e => errors.push(e.message))
+  try {
+    await p.goto(url)
+    await p.getByRole('link', { name: /Pass & Play/ }).click()
+    await p.selectOption('[name=count]', '3')
+    await p.fill('[name=p0]', names[0])
+    await p.selectOption('[name=mode]', 'Typed')
+    await p.selectOption('[name=final]', String(final))
+    await form(p, 'setup')
+    await covered(names[0])
+    await p.touchscreen.tap(8, 8)
+    let spy, word
+    for (const name of names) {
+      await reveal(name)
+      if (name === names[0]) {
+        await click(p, 'hide')
+        await reveal(name)
+        // Simulate lifecycle events explicitly since headless tabs stay visible.
+        await p.evaluate(() => document.dispatchEvent(new Event('freeze')))
+        await reveal(name)
+        await p.evaluate(() => {
+          Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+          document.dispatchEvent(new Event('visibilitychange'))
+          delete document.hidden
+        })
+        await reveal(name)
+      }
+      if (await p.locator('.role h2').textContent() === 'Imposter') spy = name
+      else word = await p.locator('.role strong').textContent()
+      await click(p, 'confirm')
+    }
+    assert.ok(spy && word)
+    for (let i = 0; i < 3; i++) {
+      await reveal()
+      await form(p, 'clue', 'Sample clue ' + i)
+    }
+    await phase(p, 'Discuss the clues')
+    await click(p, 'vote')
+    for (let i = 0; i < 3; i++) {
+      const voter = await reveal()
+      assert.equal(await p.locator('.role h2, input:checked').count(), 0)
+      const target = voter === spy ? names.find(n=>n!==spy) : spy
+      await p.getByLabel(target, { exact: true }).check()
+      await form(p, 'vote')
+    }
+    if (final) {
+      await reveal(spy)
+      await form(p, 'guess', word)
+    }
+    await phase(p, final ? 'Imposters win' : 'Ordinary players win')
+    await click(p, 'rematch')
+    await covered(names[0])
+    await p.reload()
+    await phase(p, 'Pass & Play')
+    assert.deepEqual(requests, [])
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    console.log('Local name-only handoffs, privacy, rematch and reload verified at', viewport.width)
+  } finally {
+    await p.close()
+  }
+}
 ;(async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   try {
     for (const size of real ? [process.env.PUBLIC_SIZE === '6' ? 6 : 3] : [3, 6, 12])
       await run(b, size)
+    if (!real) {
+      await runLocal(b, false)
+      await runLocal(b, true)
+    }
     assert.deepEqual(errors, [])
   } finally {
     await b.close()
