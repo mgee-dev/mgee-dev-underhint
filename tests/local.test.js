@@ -72,3 +72,56 @@ test('local simultaneous clues are hidden; final guess and invalid setup',()=>{
   g.advance(word)
   assert.equal(g.view().result.steal,true)
 })
+
+test('custom setter chooses privately, never receives a role or score, and chooses again on rematch', () => {
+  assert.throws(() => localGame(['A','B','C'], {}, 'a'), /not also be/)
+  const g = localGame(['A','B','C'], { mode:'Typed', final:true }, 'Setter')
+  assert.deepEqual(g.view(), { phase:'Choose word', round:1, handoff:true, name:'Setter' })
+  assert.throws(() => g.choose('Lantern','Light'))
+  g.reveal()
+  assert.throws(() => g.choose('Lantern','LANTERN!'))
+  assert.throws(() => g.choose('','Light'))
+  g.hide()
+  assert.equal(g.view().handoff,true)
+  g.reveal()
+  g.choose('Lantern','Light')
+  const roles=[]
+  while(g.view().phase==='Role') {
+    assert.equal(g.view().handoff,true)
+    assert.notEqual(g.view().name,'Setter')
+    g.reveal()
+    const v=g.view()
+    assert.equal(v.players.length,3)
+    assert.ok(v.players.every(p=>p.name!=='Setter'))
+    if(v.role==='Imposter') {
+      assert.equal(v.hint,'Light')
+      assert.equal(v.word,undefined)
+    } else assert.equal(v.word,'Lantern')
+    roles.push(v)
+    g.advance()
+  }
+  assert.equal(roles.filter(v=>v.role==='Imposter').length,1)
+  while(g.view().phase==='Clues') {
+    g.reveal()
+    g.advance('Sample clue')
+  }
+  assert.equal(g.view().word,undefined)
+  assert.equal(g.view().hint,undefined)
+  g.vote()
+  const spy=roles.find(v=>v.role==='Imposter').id
+  while(g.view().phase==='Voting') {
+    g.reveal()
+    const v=g.view()
+    g.advance(v.id===spy?v.players.find(p=>p.id!==spy).id:spy)
+  }
+  g.reveal()
+  g.advance('lantern')
+  assert.equal(g.view().result.steal,true)
+  assert.equal(g.view().players.length,3)
+  g.rematch()
+  assert.deepEqual(g.view(), { phase:'Choose word', round:2, handoff:true, name:'Setter' })
+  g.reveal()
+  g.choose('Ocean','Waves')
+  g.reveal()
+  assert.ok(['Ocean','Waves'].includes(g.view().word ?? g.view().hint))
+})
