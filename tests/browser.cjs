@@ -98,6 +98,11 @@ async function run(b, n, legacy = false) {
       )
     }
     if (legacy) {
+      await h.evaluate(()=>sessionStorage.setItem('underhint:' + location.pathname,
+        JSON.stringify({version:1,expires:Date.now()+60000,host:true})))
+      await h.reload()
+      await h.getByText(/saved room uses an older version/).waitFor()
+      assert.equal(await h.evaluate(()=>sessionStorage.getItem('underhint:' + location.pathname)),null)
       // Simulate a host reloading an existing room after deployment.
       await h.evaluate(async () => {
         const { hostRoom } = await import('./net/session.js')
@@ -518,6 +523,7 @@ async function runCustom(b, count) {
       await runLocal(b, true)
       await runCustom(b, 3)
       await runCustom(b, 12)
+      await require('./modes.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
     }
     assert.deepEqual(errors, [])
   } finally {

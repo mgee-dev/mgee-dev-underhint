@@ -6,15 +6,21 @@ Native ES modules run in each browser. The host is the sole authority. game/room
 
 The state machine runs Lobby → Role → Clues → Discussion (repeat Clues → Discussion on request) → Voting → optional Final guess → Results → Lobby. A revision increases with mutations. A stage counter changes at phase boundaries, settings changes and each new clue turn or pass. Concurrent votes, ready checks and submissions may share a prior revision within one stage. A future revision, wrong stage, invalid seat, wrong role, invalid command, out-of-turn action or duplicate vote cannot commit. Each action has a UUID. The host keeps the most recent 128 accepted IDs per seat and validates phase rules independently. The synchronous transition to Results scores once.
 
-## Clue passes
+## Game modes
 
-Both modes start two mandatory passes automatically. After each completed pass from the second onward the engine enters Discussion. Only the host or local controller can send `another` or `end`. Each transition advances the stage, so duplicate or competing commands cannot advance twice. The engine resolves expired deadlines first. A timed discussion opens voting on expiry.
+`game/modes.js` defines the six variants. Each declares or inherits its minimum, fixed settings, pool, private card, role labels, opposition count, opening pass count and victory rule. The room validates capacity and the engine checks the actual starting roster. `variant` selects a game and `mode` remains the communication setting. The selector hides incompatible controls and the engine rejects incompatible settings.
 
-An extra pass appends an empty board section and restores the original order with fresh deadlines. The game number, roles, word, hint, chat, roster and scores stay intact. Simultaneous play hides only the current pass until it closes. Reconnecting seats receive the same filtered board and stage.
+The host deals once using the word bank or the pairs in `game/content.js`. Pair orientation is randomized for built-in games. Custom entries come only from the local controller. The host stores opposing IDs in `spies` and the undercover subset in `covers`. Neither set is transmitted before results. Only the mode’s private card is projected for each active seat. The UI uses the same role, ballot, elimination and results components in both play styles.
 
-The engine reserves 360 bytes per active seat for a complete additional pass, including JSON escaping and seat IDs. It budgets 24 KiB of serialized clues online and 256 KiB locally. Chat keeps up to 40 messages within 27 KiB, leaving space in the 64 KiB online frame for player data, results and transport metadata. When the next pass cannot fit, the board stays intact and voting remains available.
+Word games begin with two passes. Discussion can loop through more clue passes. Odd Question uses one simultaneous typed pass and publishes the majority question after it closes. Every transition advances the stage. The engine resolves expired deadlines before commands. A timed discussion opens voting on expiry.
 
-Restored hosts drop obsolete pass settings without changing in-flight stages, cards or submissions. A legacy discussion after just one pass resumes with pass two. An existing third pass finishes normally. Voting and results already in progress continue. Refresh older clients to load the new controls and progress labels.
+## Elimination and scoring
+
+The original shuffled order survives for board history. The active subset determines turns, voters and eligible targets. A tied ballot reopens voting with a fresh stage, cleared votes and restricted candidates. A second tie triggers a secure draw. After each elimination the engine checks victory before scheduling one more mandatory pass for survivors. The host remains authoritative even as a spectator. An eliminated online host loses discussion controls and an unlimited discussion becomes 60 seconds. The local group retains its shared controls.
+
+The engine scores only on entry to Results. Each seat keeps separate totals per variant. Only the current standings enter player projections. Rematches redeal, clear eliminations and reset the active subset. Lobby settings changes restore the chosen mode’s standings and reset guest readiness.
+
+The online board budget is 32 KiB with 360 bytes reserved per seat for a further full pass including JSON escaping. Elimination modes also reserve room for the remaining compulsory passes. Local boards use 256 KiB. Chat retains up to 40 messages within 18 KiB. The remaining online frame space accommodates players, private cards, eliminations, the final ballot and the encrypted transport envelope.
 
 ## Pass & Play
 
@@ -24,11 +30,11 @@ At Results the local view adds a copy of the full scoreboard and names the curre
 
 ## Joining
 
-Protocol v1 uses HTTPS Piping Server at ppng.io. One GET pairs with one POST. The browser omits cookies, cache and referrer, disallows redirects and bounds frame reads to 64 KiB. Both ends drain POST status streams. No room code is placed in a URL. SHA-512 over domain-separated secret material provides separate path and AES key bytes.
+Protocol v2 uses HTTPS Piping Server at ppng.io. One GET pairs with one POST. The browser omits cookies, cache and referrer, disallows redirects and bounds frame reads to 64 KiB. Both ends drain POST status streams. No room code is placed in a URL. SHA-512 over domain-separated secret material provides separate path and AES key bytes.
 
 New hosts draw 12 characters with Web Crypto from the same 32-symbol alphabet, excluding I, O, 0 and 1. The lobby and clipboard group them as `XXXX XXXX XXXX`. Joining removes whitespace and hyphens and uppercases ASCII letters before validating the full code. Only 12 and 16 symbols are accepted.
 
-Existing rooms keep all 16 characters through joins and recovery. The code is never truncated or padded. Older clients must refresh to join a new 12-character room. The wire and checkpoint versions stay unchanged.
+Compatible 16-character codes are preserved in full. Joins using another protocol version are rejected before seat allocation. Incompatible tab checkpoints are cleared with a warning, including an explicit warning for unresolved actions. A pre-upgrade host and its guests must start a fresh room after updating. Within version 2, the same recovery and replay rules apply to all modes.
 
 Guests send an encrypted hello on the shared rendezvous lane with a fresh 128-bit nonce, an ephemeral P-256 public key, a nickname and a version. The host validates the version and reserves a seat. The encrypted nonce-specific reply contains its public key and a random seat ID or an error. Duplicate hellos reuse the reservation. The two endpoints derive a 256-bit capability via ECDH and HKDF-SHA256 bound to the code and nonce. Subsequent traffic is independent of other seats. Possession of the invitation authenticates bootstrap participation, not real identity. See [security](security.md).
 

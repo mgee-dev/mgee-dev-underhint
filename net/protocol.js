@@ -1,3 +1,4 @@
+import { modes } from '../game/modes.js'
 import { check } from '../game/room.js'
 export const recovery = 600000,
   lifetime = 4 * 3600000
@@ -9,6 +10,7 @@ export function rate(peer, now) {
 export function validView(view, last, id) {
   return (
     view?.id === id &&
+    Object.hasOwn(modes, view.settings?.variant) &&
     Number.isSafeInteger(view.rev) &&
     view.rev >= (last?.rev ?? 0) &&
     Array.isArray(view.players) &&

@@ -13,5 +13,7 @@ export function restore() {
   }
   if (data) clear()
   if (data?.pending) throw Error('Session unavailable. Your last action could not be confirmed.')
+  if (data && data.version !== version)
+    throw Error('This saved room uses an older version. Create or join a new room.')
   return null
 }

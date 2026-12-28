@@ -1,3 +1,14 @@
+import {
+  picker,
+  syncMode,
+  customFields,
+  discussion,
+  history,
+  majority,
+  ballotTitle,
+  reveal,
+} from './mode.js'
+import { modes } from '../game/modes.js'
 import { localGame } from '../game/local.js'
 import { options } from '../game/room.js'
 import { esc, button as btn, submit, field, icon } from './components.js'
@@ -6,7 +17,7 @@ import { load, applyPrefs } from './settings.js'
 
 const main = document.querySelector('main')
 applyPrefs(load())
-let game
+let game, selectedMode
 const name = (v, id) => esc(v.players.find((p) => p.id === id)?.name)
 const select = (key, label, values, initial) =>
   '<label>' +
@@ -50,11 +61,9 @@ function masterChoices() {
   select.value = selected !== '' && Number(selected) < inputs.length ? selected : ''
 }
 function names() {
-  const { count, source, imposters } = main.querySelector('#setup').elements
+  const { count, source } = main.querySelector('#setup').elements
   const custom = source.value === 'Custom'
   const active = Number(count.value) - Number(custom)
-  for (const option of imposters.options) option.disabled = Number(option.value) * 2 >= active
-  if (Number(imposters.value) * 2 >= active) imposters.value = String(Math.floor((active - 1) / 2))
   const old = [...main.querySelectorAll('#names input')].map((el) => el.value)
   main.querySelector('#names').innerHTML = Array.from({ length: Number(count.value) }, (_, i) => {
     const label = 'Player ' + (i + 1)
@@ -75,11 +84,8 @@ function wordSource() {
   form.querySelector('.count-label').textContent = custom ? 'Total participants' : 'Active players'
   form.querySelector('.master-field').hidden = !custom
   form.elements.firstMaster.disabled = !custom
+  syncMode(form)
   names()
-  for (const field of [form.elements.category, form.elements.hint]) {
-    field.disabled = custom
-    field.closest('label').hidden = custom
-  }
   form.querySelector('button').innerHTML = custom
     ? icon('lock') + 'Pass to Game Master'
     : icon('check') + 'Start game'
@@ -95,7 +101,7 @@ function setup() {
   main.innerHTML = panel(`
     <small class="accent">One device</small><h2>Pass &amp; Play</h2>
     <p>Pass the device to the person named on the black screen. Tap your name when everyone else is looking away.</p>
-    <form id="setup">
+    <form id="setup">${picker()}
       <div class="grid">
         ${select('source', 'Word Source', ['Random', 'Custom'], 'Random')}
         ${select('count', '<span class="count-label">Active players</span>', options.capacity, 5)}
@@ -104,17 +110,17 @@ function setup() {
       <div class="master-field" hidden>
         <strong></strong>
         <label>First Game Master<select name="firstMaster"></select></label>
-        <small>Choose who starts or leave it random. The Game Master sets the word and hint, then sits out. The next person in the list takes over each round.</small>
+        <small>Choose who starts or leave it random. The Game Master prepares the private cards and sits out. The next person in the list takes over each round.</small>
       </div>
       <div class="grid">
         ${select('category', 'Category', options.category, 'Random')}
         ${select('hint', 'Imposter hint', options.hint, 'Related word')}
-        ${select('imposters', 'Imposters', options.imposters, 1)}
+        ${select('imposters', 'Imposters', options.imposters, 1)}${select('undercover', 'Undercover players', options.undercover, 1)}
         ${select('mode', 'Communication', options.mode, 'Mixed')}
         ${select('system', 'Clue order', options.system, 'Sequential')}
         ${select('final', 'Final guess', options.final, true)}
       </div>
-      <small>Give at least two rounds of clues. Local rounds have no timers. Simultaneous clues must be typed.</small>
+      <small class="flow-note"></small><small>Local rounds have no timers.</small>
       ${submit('Start game', 'check')}
     </form>`)
   wordSource()
@@ -122,13 +128,13 @@ function setup() {
 function board(v) {
   if (!v.clues?.length) return ''
   return (
-    '<section class="panel"><h3>Clue board</h3>' +
+    '<section class="panel"><h3>' +
+    (v.settings.variant === 'Odd Question' ? 'Answers' : 'Clue board') +
+    '</h3>' +
     v.clues
       .map(
         (pass, i) =>
-          '<h4>Clue round ' +
-          (i + 1) +
-          '</h4>' +
+          (v.settings.variant === 'Odd Question' ? '' : '<h4>Clue round ' + (i + 1) + '</h4>') +
           pass
             .map(
               (c) =>
@@ -154,7 +160,16 @@ function render() {
     window.scrollTo(0, 0)
     return
   }
-  const heading = '<small class="accent">Round ' + v.round + ' · ' + esc(v.phase) + '</small>'
+  const odd = selectedMode === 'Odd Question'
+  const heading =
+    (v.phase === 'Results' ? '' : history(v)) +
+    '<small class="accent">' +
+    selectedMode +
+    ' · Round ' +
+    v.round +
+    ' · ' +
+    (odd && v.phase === 'Clues' ? 'Answers' : esc(v.phase)) +
+    '</small>'
   const hide = btn('hide', 'Hide my screen', 'lock', 'plain')
   let html = ''
   switch (v.phase) {
@@ -162,13 +177,7 @@ function render() {
       html = `
         <small class="accent">Game Master · Round ${v.round}</small>
         <h2>${esc(v.name)}</h2>
-        <p>Keep this screen private. Ordinary players see the secret word. Imposters see only your hint.</p>
-        <form id="custom-word" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
-          ${field('word', 'Secret word', 80, 'Enter a word or phrase')}
-          ${field('hint', 'Imposter hint', 48, 'Give a related hint')}
-          <small>Leave the secret word out of the hint. Hiding this screen clears both fields.</small>
-          ${submit('Lock word &amp; pass', 'lock')}
-        </form>
+        ${customFields(modes[selectedMode])}
         ${hide}`
       break
     case 'Role':
@@ -190,6 +199,20 @@ function render() {
         v.pass +
         '</p>' +
         role(v)
+      if (odd) {
+        html =
+          heading +
+          '<h2>' +
+          name(v, v.id) +
+          '</h2>' +
+          role(v) +
+          '<form id="clue">' +
+          field('text', 'Your answer', 80) +
+          submit('Lock answer &amp; pass', 'lock') +
+          '</form>' +
+          hide
+        break
+      }
       if (v.settings.mode !== 'Spoken')
         html +=
           '<form id="clue">' +
@@ -203,32 +226,38 @@ function render() {
     case 'Discussion':
       html =
         heading +
-        '<h2>Discuss the clues</h2><p>Clue Round ' +
-        v.pass +
-        ' complete. Discuss the clues together or write a shared message.</p>' +
+        (odd
+          ? '<h2>Discuss the answers</h2>' + majority(v)
+          : '<h2>Discuss the clues</h2><p>Clue Round ' +
+            v.pass +
+            ' complete. Discuss the clues together or write a shared message.</p>') +
         '<div class="log" role="log">' +
         (v.chat.map((c) => '<p><b>' + name(v, c.id) + '</b> ' + esc(c.text) + '</p>').join('') ||
           '<small>No messages yet.</small>') +
         '</div>' +
         '<form id="discuss"><label>Speaking as<select name="who">' +
         v.players
+          .filter((p) => v.active.includes(p.id))
           .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
           .join('') +
         '</select></label>' +
         field('text', 'Message', 200) +
         submit('Add message', 'send') +
         '</form>' +
-        (v.canExtend ? btn('another', 'Another clue round') : '<p>The clue board is full.</p>') +
-        btn('vote', 'Start voting', 'lock', 'primary')
+        discussion(v, true, 'vote')
       break
     case 'Voting':
       html =
         heading +
         '<h2>' +
         name(v, v.id) +
-        '</h2><p>Vote for one other player. Your vote stays hidden until the reveal.</p><form id="vote">' +
+        '</h2>' +
+        majority(v) +
+        '<p>' +
+        ballotTitle(v) +
+        '. Your vote stays hidden until the reveal.</p><form id="vote">' +
         v.players
-          .filter((p) => p.id !== v.id)
+          .filter((p) => p.id !== v.id && v.candidates.includes(p.id))
           .map(
             (p) =>
               '<label class="choice"><input type="radio" name="text" value="' +
@@ -255,32 +284,9 @@ function render() {
         hide
       break
     case 'Results': {
-      const r = v.result
       html =
         heading +
-        '<h2>' +
-        (r.spyWin ? 'Imposters win' : 'Ordinary players win') +
-        '</h2><dl><dt>Secret word</dt><dd>' +
-        esc(r.word) +
-        '</dd><dt>Hint</dt><dd>' +
-        esc(r.hint) +
-        '</dd><dt>Imposters</dt><dd>' +
-        r.spies.map((id) => name(v, id)).join(', ') +
-        '</dd><dt>Accused</dt><dd>' +
-        (r.accused ? name(v, r.accused) : 'No clear vote') +
-        '</dd>' +
-        (r.guess ? '<dt>Final guess</dt><dd>' + esc(r.guess) + '</dd>' : '') +
-        '</dl><h3>Votes</h3>' +
-        v.order
-          .map(
-            (id) =>
-              '<div class="row"><b>' +
-              name(v, id) +
-              '</b><span>' +
-              (r.votes[id] ? name(v, r.votes[id]) : 'Abstained') +
-              '</span></div>',
-          )
-          .join('') +
+        reveal(v) +
         '<h3>Session scores</h3>' +
         (v.master
           ? `<p>Game Master this round · ${esc(v.master)}<br>Next Game Master · <b>${esc(v.nextMaster)}</b></p>`
@@ -302,8 +308,12 @@ main.addEventListener('input', (e) => {
   if (e.target.matches('#names input')) masterChoices()
 })
 main.addEventListener('change', (e) => {
-  if (e.target.name === 'count') names()
-  if (e.target.name === 'source') wordSource()
+  if (e.target.form?.id !== 'setup') return
+  if (['source', 'variant'].includes(e.target.name)) wordSource()
+  else {
+    syncMode(e.target.form)
+    if (e.target.name === 'count') names()
+  }
 })
 main.addEventListener('submit', (e) => {
   e.preventDefault()
@@ -311,9 +321,12 @@ main.addEventListener('submit', (e) => {
   try {
     if (e.target.id === 'setup') {
       const n = Number(f.get('count'))
+      selectedMode = f.get('variant')
       game = localGame(
         Array.from({ length: n }, (_, i) => f.get('p' + i)),
         {
+          variant: selectedMode,
+          undercover: Number(f.get('undercover')),
           imposters: Number(f.get('imposters')),
           category: f.get('category') ?? 'Random',
           hint: f.get('hint') ?? 'Related word',
@@ -325,7 +338,7 @@ main.addEventListener('submit', (e) => {
         f.get('firstMaster') ? Number(f.get('firstMaster')) : null,
       )
     } else if (e.target.id === 'custom-word') {
-      game.choose(f.get('word'), f.get('hint'))
+      game.choose(f.get('word'), f.get('hint'), f.get('third'))
     } else if (e.target.id === 'discuss') game.discuss(f.get('who'), f.get('text'))
     else game.advance(f.get('text'))
     render()

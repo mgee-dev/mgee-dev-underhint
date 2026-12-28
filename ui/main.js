@@ -1,3 +1,4 @@
+import { picker, syncMode } from './mode.js'
 import { game, home, role, scores } from './screens.js'
 import {
   esc,
@@ -84,6 +85,11 @@ function render(next) {
 function modal(name, title, body) {
   screen = name
   dialog.innerHTML = `<div class="bar"><h2 id="modal-title">${title}</h2>${symbol('close', 'Close', 'close')}</div>${body}<div id="error" role="alert"></div>`
+  const form = dialog.querySelector('form:has([name=variant])')
+  if (form) {
+    syncMode(form)
+    form.addEventListener('change', () => syncMode(form))
+  }
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
   dialog.querySelector('input:not([type=checkbox])')?.focus()
@@ -143,7 +149,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Create room',
-          `<form id="create">${nickname()}<details><summary>Room settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
+          `<form id="create">${nickname()}${picker()}<details><summary>Room settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
         )
       case 'join':
         return modal(
@@ -169,7 +175,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Room settings',
-          `<form id="rules">${config(v.settings)}<small>Saving resets ready checks.</small>${submit('Save settings')}</form>`,
+          `<form id="rules">${picker(v.settings.variant)}${config(v.settings)}<small>Saving resets ready checks.</small>${submit('Save settings')}</form>`,
         )
       case 'close':
         return dialog.close()
@@ -228,9 +234,7 @@ document.addEventListener('submit', async (e) => {
         store(prefs)
       }
       await begin(
-        id === 'create'
-          ? hostRoom(name, readConfig(form))
-          : await joinRoom(name, form.get('code')),
+        id === 'create' ? hostRoom(name, readConfig(form)) : await joinRoom(name, form.get('code')),
       )
     } else if (id === 'settings') {
       for (const k of ['reduce', 'large', 'remember']) prefs[k] = form.has(k)
