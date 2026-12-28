@@ -1,0 +1,159 @@
+const { chromium } = require('playwright')
+const { spawn } = require('node:child_process')
+const assert = require('node:assert/strict')
+const real = process.env.PUBLIC_RELAY === '1'
+const url = 'http://127.0.0.1:39127/'
+const server = spawn('python3', ['-m', 'http.server', '39127', '--bind', '127.0.0.1'], {
+  stdio: 'ignore',
+})
+const errors = []
+const rooms = new Map()
+async function pipe(route) {
+  const req = route.request(),
+    path = req.url(),
+    post = req.method() === 'POST'
+  const headers = { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' }
+  if (req.method() === 'OPTIONS') return route.fulfill({ headers })
+  let queue = rooms.get(path) || []
+  rooms.set(path, queue)
+  const other = queue.find((x) => x.post !== post)
+  if (!other) {
+    const item = { route, post }
+    queue.push(item)
+    req
+      .frame()
+      .page()
+      .once('close', () => {
+        const i = queue.indexOf(item)
+        if (i >= 0) queue.splice(i, 1)
+      })
+    return
+  }
+  queue.splice(queue.indexOf(other), 1)
+  const [writer, reader] = post ? [route, other.route] : [other.route, route]
+  await Promise.allSettled([
+    reader.fulfill({ headers, body: writer.request().postDataBuffer() }),
+    writer.fulfill({ headers, body: 'ok' }),
+  ])
+}
+const click = (p, act) => p.locator('[data-do="' + act + '"]').click()
+const form = async (p, id, text) => {
+  if (text) await p.locator('#' + id + ' input[name=text]').fill(text)
+  await p.locator('#' + id + ' button').click()
+}
+const phase = (p, title) => p.getByRole('heading', { name: title, exact: true }).first().waitFor()
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+async function run(b, n) {
+  rooms.clear()
+  const pages = await Promise.all(
+    Array.from({ length: n }, async (_, i) => {
+      const page = await b.newPage({
+        viewport: i % 2 ? { width: 375, height: 812 } : { width: 1200, height: 780 },
+      })
+      page.setDefaultTimeout(real ? 55000 : 18000)
+      page.on('pageerror', (e) => errors.push(e.message))
+      if (!real) await page.route('https://ppng.io/**', pipe)
+      else
+        page.on('requestfailed', (r) => console.log('relay request failed', r.failure().errorText))
+      await page.goto(url)
+      return page
+    }),
+  )
+  const [h, ...guests] = pages
+  try {
+    await click(h, 'create')
+    await h.fill('[name=name]', 'Host')
+    await h.click('summary')
+    await h.selectOption('[name=capacity]', String(n))
+    await h.selectOption('[name=mode]', 'Typed')
+    if (n > 3) await h.selectOption('[name=system]', 'Simultaneous')
+    if (real) await h.selectOption('[name=clueTime]', '60')
+    await form(h, 'create')
+    const code = await h.innerText('.code')
+    await Promise.all(
+      guests.map(async (p, i) => {
+        await click(p, 'join')
+        await p.fill('[name=name]', 'Agent ' + (i + 1))
+        await p.fill('[name=code]', code)
+        await form(p, 'join')
+        await click(p, 'ready')
+      }),
+    )
+    await h.getByRole('button', { name: 'Start game' }).waitFor()
+    console.log(n, 'players connected', real ? 'public' : 'simulated')
+    if (real && process.env.FULL_ROUND !== '1') return
+    await click(h, 'start')
+    await Promise.all(pages.map((p) => phase(p, 'Private role')))
+    const roles = await Promise.all(pages.map((p) => p.innerText('.role h2')))
+    const spy = roles.findIndex((r) => /imposter/i.test(r))
+    assert.equal(roles.filter((r) => /imposter/i.test(r)).length, 1)
+    const word = await pages[spy === 0 ? 1 : 0].innerText('.role strong')
+    if (n === 3 && !real) {
+      // Discard orphaned in-memory HTTP readers just as a socket close would.
+      rooms.clear()
+      await Promise.all(pages.map((p) => p.reload()))
+      await Promise.all(pages.map((p) => phase(p, 'Private role')))
+      assert.equal(await pages[spy === 0 ? 1 : 0].innerText('.role strong'), word)
+    }
+    const width = async (p) =>
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await Promise.all(pages.map(width))
+    await Promise.all(pages.map((p) => click(p, 'confirm')))
+    await Promise.all(pages.map((p, i) => form(p, 'clue', 'Clue ' + i)))
+    await Promise.all(pages.map((p) => phase(p, 'Discussion')))
+    await form(guests[0], 'chat', '<b>private test</b>')
+    await h.getByText('<b>private test</b>').waitFor()
+    await click(h, 'end')
+    await Promise.all(
+      pages.map(async (p, i) => {
+        await phase(p, 'Voting')
+        const name =
+          spy === i ? (spy === 0 ? 'Agent 1' : 'Host') : spy === 0 ? 'Host' : 'Agent ' + spy
+        await p.getByLabel(name, { exact: true }).check()
+        await form(p, 'vote')
+      }),
+    )
+    await form(pages[spy], 'guess', word)
+    await Promise.all(
+      pages.map(async (p) => {
+        await phase(p, 'Results')
+        await phase(p, 'Imposters win')
+        await width(p)
+      }),
+    )
+    await click(h, 'rematch')
+    await Promise.all(pages.map((p) => phase(p, 'Room lobby')))
+    console.log(n, 'players completed typed round and rematch')
+  } catch (e) {
+    console.error(
+      'Phases',
+      await Promise.all(
+        pages.map((p) =>
+          p
+            .locator('main h2')
+            .first()
+            .textContent({ timeout: 500 })
+            .catch(() => '-'),
+        ),
+      ),
+      errors,
+    )
+    throw e
+  } finally {
+    await Promise.all(pages.map((p) => p.close()))
+  }
+}
+;(async () => {
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+  try {
+    for (const size of real ? [3] : [3, 6, 12]) await run(b, size)
+    assert.deepEqual(errors, [])
+  } finally {
+    await b.close()
+  }
+})()
+  .catch((e) => {
+    console.error(e.message.slice(0, 350))
+    process.exitCode = 1
+  })
+  .finally(() => server.kill())
