@@ -35,6 +35,20 @@ const panel = (html) =>
   '<section class="panel center local-panel">' +
   html +
   '<div id="error" role="alert"></div></section>'
+function masterChoices() {
+  const select = main.querySelector('[name=firstMaster]')
+  if (select.disabled) return
+  const selected = select.value
+  const inputs = [...main.querySelectorAll('#names input')]
+  select.replaceChildren(
+    new Option('Random', ''),
+    ...inputs.map((input, i) => {
+      const name = input.value.trim() || 'Player ' + (i + 1)
+      return new Option(name === 'Random' ? name + ' (Player ' + (i + 1) + ')' : name, i)
+    }),
+  )
+  select.value = selected !== '' && Number(selected) < inputs.length ? selected : ''
+}
 function names() {
   const { count, source, imposters } = main.querySelector('#setup').elements
   const custom = source.value === 'Custom'
@@ -44,14 +58,9 @@ function names() {
   const old = [...main.querySelectorAll('#names input')].map((el) => el.value)
   main.querySelector('#names').innerHTML = Array.from({ length: Number(count.value) }, (_, i) => {
     const label = 'Player ' + (i + 1)
-    return field(
-      'p' + i,
-      label + (custom && !i ? ' · First Game Master' : ''),
-      18,
-      'Nickname',
-      old[i] ?? label,
-    )
+    return field('p' + i, label, 18, 'Nickname', old[i] ?? label)
   }).join('')
+  masterChoices()
   main.querySelector('.master-field strong').textContent =
     active + ' active players + 1 Game Master'
 }
@@ -65,6 +74,7 @@ function wordSource() {
   count.value = String(Math.max(sizes[0], Math.min(sizes.at(-1), total)))
   form.querySelector('.count-label').textContent = custom ? 'Total participants' : 'Active players'
   form.querySelector('.master-field').hidden = !custom
+  form.elements.firstMaster.disabled = !custom
   names()
   for (const field of [form.elements.category, form.elements.hint]) {
     field.disabled = custom
@@ -90,11 +100,12 @@ function setup() {
         ${select('source', 'Word Source', ['Random', 'Custom'], 'Random')}
         ${select('count', '<span class="count-label">Active players</span>', options.capacity, 5)}
       </div>
+      <div id="names" class="grid"></div>
       <div class="master-field" hidden>
         <strong></strong>
-        <small>Everyone takes a turn in list order. The Game Master chooses the word and hint, sits out this round and plays again next round.</small>
+        <label>First Game Master<select name="firstMaster"></select></label>
+        <small>Choose who starts or leave it random. The Game Master sets the word and hint, then sits out. The next person in the list takes over each round.</small>
       </div>
-      <div id="names" class="grid"></div>
       <div class="grid">
         ${select('category', 'Category', options.category, 'Random')}
         ${select('hint', 'Imposter hint', options.hint, 'Related word')}
@@ -287,6 +298,9 @@ function render() {
       : '')
   window.scrollTo(0, 0)
 }
+main.addEventListener('input', (e) => {
+  if (e.target.matches('#names input')) masterChoices()
+})
 main.addEventListener('change', (e) => {
   if (e.target.name === 'count') names()
   if (e.target.name === 'source') wordSource()
@@ -309,6 +323,7 @@ main.addEventListener('submit', (e) => {
           final: f.get('final') === 'true',
         },
         f.get('source'),
+        f.get('firstMaster') ? Number(f.get('firstMaster')) : null,
       )
     } else if (e.target.id === 'custom-word') {
       game.choose(f.get('word'), f.get('hint'))

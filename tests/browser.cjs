@@ -299,8 +299,9 @@ async function runCustom(b, count) {
   const viewport = tablet ? { width: 768, height: 1024 } : { width: 375, height: 812 }
   const p = await b.newPage({ viewport, isMobile: true, hasTouch: true })
   const requests = []
-  const master = 'Quizmaster'
-  const names = Array.from({ length: count }, (_, i) => 'Player ' + (i + 2))
+  const roster = Array.from({ length: count + 1 }, (_, i) => 'Player ' + (i + 1))
+  roster[count] = 'Quizmaster'
+  let names
   const text = () => p.locator('main').innerText()
   const wordField = p.locator('#custom-word [name=word]')
   const hintField = p.locator('#custom-word [name=hint]')
@@ -334,7 +335,9 @@ async function runCustom(b, count) {
     await p.goto(url + 'local.html')
     await p.context().setOffline(true)
     const source = p.getByLabel('Word Source')
+    const picker = p.getByLabel('First Game Master')
     assert.equal(await source.inputValue(), 'Random')
+    assert.ok(await picker.isHidden())
     await checkPasses(p)
     await p.selectOption('[name=category]', 'Animals')
     await source.selectOption('Custom')
@@ -355,8 +358,25 @@ async function runCustom(b, count) {
     await p.fill('[name=p0]', ' player 2 ')
     await form(p, 'setup')
     assert.match(await p.innerText('#error'), /different name/)
-    await p.fill('[name=p0]', master)
+    await p.fill('[name=p0]', roster[0])
+    assert.equal(await picker.inputValue(), '')
+    await p.fill('[name=p' + count + ']', 'Alex & Jo')
+    await picker.selectOption({ label: 'Alex & Jo' })
+    await p.fill('[name=p' + count + ']', roster[count])
+    assert.equal(await picker.locator('option:checked').textContent(), 'Quizmaster')
+    if (tablet) {
+      await total.selectOption('12')
+      assert.equal(await picker.inputValue(), '')
+      await total.selectOption('13')
+      await p.fill('[name=p12]', roster[count])
+    }
+    assert.deepEqual(await picker.locator('option').allTextContents(), ['Random', ...roster])
     await form(p, 'setup')
+    const master = await p.locator('[data-do=reveal]').textContent()
+    assert.ok(roster.includes(master))
+    if (!tablet) assert.equal(master, 'Quizmaster')
+    const next = roster[(roster.indexOf(master) + 1) % roster.length]
+    names = roster.filter((name) => name !== master)
     await reveal(master)
     await fits()
     await enterWord('Lantern', 'A paper Lán-tern')
@@ -393,13 +413,15 @@ async function runCustom(b, count) {
         await form(p, 'clue', 'Clue ' + pass + ' ' + i)
       }
     }
-    assert.ok(!/Lantern|Glow|Quizmaster/.test(await text()))
+    assert.ok(!/Lantern|Glow/.test(await text()))
+    assert.equal(await p.getByText(master, { exact: true }).count(), 0)
     assert.equal(await p.locator('[name=who] option').count(), count)
     await click(p, 'vote')
     for (let i = 0; i < count; i++) {
       const voter = await reveal()
       assert.equal(await p.locator('input[type=radio]').count(), count - 1)
-      assert.ok(!/Lantern|Glow|Quizmaster/.test(await text()))
+      assert.ok(!/Lantern|Glow/.test(await text()))
+      assert.equal(await p.getByLabel(master, { exact: true }).count(), 0)
       await p
         .getByLabel(voter === spies[0] ? names.find((n) => !spies.includes(n)) : spies[0], {
           exact: true,
@@ -415,17 +437,21 @@ async function runCustom(b, count) {
     await phase(p, tablet ? 'Imposters win' : 'Ordinary players win')
     assert.equal(await p.locator('tbody tr').count(), count + 1)
     assert.ok((await text()).includes('Game Master this round · ' + master))
-    assert.ok((await text()).includes('Next Game Master · ' + names[0]))
+    assert.ok((await text()).includes('Next Game Master · ' + next))
     assert.ok((await text()).includes('Lantern'))
     await fits()
     await click(p, 'rematch')
-    await reveal(names[0])
+    await reveal(next)
     assert.equal(await wordField.inputValue(), '')
     assert.equal(await hintField.inputValue(), '')
     await enterWord('Glacier', 'Mountain')
-    await reveal(master)
-    assert.ok(!/Lantern|Glow/.test(await text()))
-    assert.match(await p.locator('.role strong').textContent(), /^(Glacier|Mountain)$/)
+    for (const name of roster.filter((name) => name !== next)) {
+      await reveal(name)
+      assert.ok(!/Lantern|Glow/.test(await text()))
+      assert.match(await p.locator('.role strong').textContent(), /^(Glacier|Mountain)$/)
+      if (name === master) break
+      await click(p, 'confirm')
+    }
     assert.ok(
       await p.evaluate(() =>
         [localStorage, sessionStorage].every(

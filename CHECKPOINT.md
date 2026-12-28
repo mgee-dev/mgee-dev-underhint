@@ -4,16 +4,16 @@
 
 `feature/round-flow-rotation` starts from `main` after PR #3. See [rules](docs/rules.md), [architecture](docs/architecture.md) and [import map](docs/map.md).
 
-- Custom Pass & Play uses 4–13 names in list order. `game/local.js` keeps stable player records and excludes the current Game Master from the engine’s active seats. Only Results shows the whole scoreboard and the next Game Master. Rematches open a blank private handoff. Local sessions stay in memory and end on reload.
+- Custom Pass & Play draws the first Game Master at random from 4–13 participants or accepts a name from the roster. Both paths rotate in list order. `game/local.js` keeps stable player records and excludes the current Game Master from the engine’s active seats. Only Results shows the whole scoreboard and the next Game Master. Rematches open a blank private handoff. Local sessions stay in memory and end on reload.
 - Both modes require two or three complete clue passes, defaulting to two. Skips and timeouts resolve individual turns. The shared engine keeps the same roles, word, hint and order. Only Discussion can open voting. Older one-pass host sessions upgrade on restore.
 - The online protocol, pending-action retries, departure handling and 1,040-entry word bank are unchanged.
 
 ## Verification
 
-- All 35 Node tests passed. Coverage includes full rotations and wraparound at 4, 6 and 13 participants, up to five imposters, all score counters, private handoffs, early vote rejection, stale actions and an offline seat across both passes.
-- A separate local smoke test passed 20 combinations of word source, clue format, turn order and pass count through tied votes and rematch.
+- All 36 Node tests passed. Coverage includes random and manual starts at every seat, full rotations and wraparound at 4, 6 and 13 participants, up to five imposters, all score counters, private handoffs, early vote rejection, stale actions and an offline seat across both passes.
+- In 12 fresh four-person Chromium sessions, each participant was drawn first at least twice. Selecting a name also worked after renaming the seat. Removing the selected seat reset the choice to Random.
 - Simulated Chromium rooms of 3, 6 and 12 players passed two clue passes, discussion, voting, final guess, rematch, guest departure and host closure. All three tabs reloaded in the smallest room, including a host with legacy one-pass settings.
-- Chromium at 375 and 768 pixels passed Random and offline Custom games. Checks included black handoffs, blank rematch fields, secret isolation, hidden votes, a returning Game Master and 3 or 12 active players.
+- Chromium at 375 and 768 pixels passed Random and offline Custom games. Checks included the first Game Master selector, black handoffs, blank rematch fields, secret isolation, hidden votes, a returning Game Master and 3 or 12 active players.
 
 ## Remaining checks
 

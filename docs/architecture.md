@@ -12,7 +12,7 @@ Both modes use the same engine. Room validation accepts two passes (default) or 
 
 ## Pass & Play
 
-`game/local.js` owns an in-memory roster with stable IDs and statistics. In Custom mode, the completed game count modulo roster length selects the next Game Master. The first participant starts. Only the other 3–12 records enter the engine, so regular role selection, chat, votes and scoring cannot include the Game Master. The first active seat issues local control actions. Online authority remains with the host.
+`game/local.js` owns an in-memory roster with stable IDs and statistics. Custom mode uses the selected roster index or draws a uniform starting index once per session with `random` from `game/roles.js`. Adding the completed game count to this index modulo roster length determines both the results preview and next handoff. Only the other 3–12 records enter the engine, so regular role selection, chat, votes and scoring cannot include the Game Master. The first active seat issues local control actions. Online authority remains with the host.
 
 At Results the local view adds a copy of the full scoreboard and names the current and next Game Masters. Rematch clears the last answer and guess before asking for a new entry. Hiding, repeating an invalid entry or changing clue passes never advances the rotation. Private handoffs expose only the phase, round, name and cover flag. The UI replaces private content with a single name button on black. No local game state is stored or relayed.
 

@@ -2,14 +2,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { localGame } from '../game/local.js'
 
-for (const [size, imposters, passes, system] of [
-  [4, 1, 2, 'Sequential'],
-  [6, 2, 3, 'Sequential'],
+test('any participant can start by draw or by selection, including the last seat', (t) => {
+  const names = ['Alex', 'Sam', 'Cam', 'Jo']
+  for (const [index, name] of names.entries()) {
+    t.mock.method(crypto, 'getRandomValues', (buffer) => buffer.fill(index), { times: 1 })
+    const game = localGame(names, {}, 'Custom')
+    assert.equal(game.view().name, name)
+    game.reveal()
+    game.hide()
+    assert.equal(game.view().name, name)
+    assert.equal(localGame(names, {}, 'Custom', index).view().name, name)
+  }
+  for (const invalid of [-1, 4, 1.5, '1', NaN]) {
+    assert.throws(() => localGame(names, {}, 'Custom', invalid), /from the roster/)
+  }
+})
+
+for (const [size, imposters, passes, system, chosen] of [
+  [4, 1, 2, 'Sequential', 3],
+  [6, 2, 3, 'Sequential', 2],
   [13, 5, 2, 'Simultaneous'],
 ]) {
   test(size + ' participants rotate once each, keep scores and wrap around', () => {
     const names = Array.from({ length: size }, (_, i) => 'Guest ' + i)
-    const game = localGame(names, { mode: 'Typed', system, imposters, passes }, 'Custom')
+    const game = localGame(names, { mode: 'Typed', system, imposters, passes }, 'Custom', chosen)
+    const first = chosen ?? names.indexOf(game.view().name)
     const ids = new Map()
     const totals = new Map(
       names.map((n) => [
@@ -18,7 +35,7 @@ for (const [size, imposters, passes, system] of [
       ]),
     )
     for (let index = 0; index <= size; index++) {
-      const master = names[index % size]
+      const master = names[(first + index) % size]
       const active = names.filter((n) => n !== master)
       const [word, hint] = index % 2 ? ['東京', '日本'] : ['Ice cream', 'Summer']
       const reveal = (phase, expected) => {
@@ -97,7 +114,7 @@ for (const [size, imposters, passes, system] of [
       game.advance(steal ? word : 'wrong')
       const v = game.view()
       assert.equal(v.master, master)
-      assert.equal(v.nextMaster, names[(index + 1) % size])
+      assert.equal(v.nextMaster, names[(first + index + 1) % size])
       assert.equal(v.result.word, word)
       assert.equal(v.result.hint, hint)
       assert.equal(v.result.steal, steal)

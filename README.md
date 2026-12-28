@@ -18,7 +18,7 @@ Choose **Pass & Play — one device** on the home screen. Choose the word source
 
 **Word Source** defaults to **Random** for 3–12 players. It uses the 1,040-entry word bank and your category and hint settings.
 
-For **Custom**, enter **4–13 participants** in the order they will take turns as Game Master. The first name starts. The Game Master taps their name on the black handoff screen, enters a secret word or phrase (up to 80 characters) and a related hint (up to 48), then selects **Lock word & pass**. Hiding the entry screen discards the draft. Only the other 3–12 players get roles, give clues, vote and earn points.
+For **Custom**, enter **4–13 participants**. Leave **First Game Master** on **Random** to draw from everyone, or pick a name. After each game, the next person in the list takes over, wrapping from the last name to the first. The Game Master taps their name on the black handoff screen, enters a secret word or phrase (up to 80 characters) and a related hint (up to 48), then selects **Lock word & pass**. Hiding the entry screen discards the draft. Only the other 3–12 players get roles, give clues, vote and earn points.
 
 Ordinary players receive the custom word. Imposters receive only the hint. The game checks for the answer inside the hint and ordinary players’ typed clues, ignoring case, spacing, punctuation and common accents. Avoid giving it away in discussion or aloud. Results show everyone’s running totals and the next Game Master. **Next round** returns the previous Game Master to play and hands a blank private form to the next person. The rotation repeats after everyone has served once.
 

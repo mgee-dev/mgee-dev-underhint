@@ -5,7 +5,7 @@
 | [game/clues.js](../game/clues.js) | game/room.js, game/words.js |
 | [game/data.js](../game/data.js) |  |
 | [game/engine.js](../game/engine.js) | game/roles.js, game/room.js, game/words.js, game/clues.js, game/scoring.js |
-| [game/local.js](../game/local.js) | game/room.js, game/engine.js, game/words.js |
+| [game/local.js](../game/local.js) | game/room.js, game/engine.js, game/roles.js, game/words.js |
 | [game/roles.js](../game/roles.js) |  |
 | [game/room.js](../game/room.js) | game/words.js |
 | [game/scoring.js](../game/scoring.js) | game/words.js |
