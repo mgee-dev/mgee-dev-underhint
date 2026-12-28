@@ -1,5 +1,6 @@
 import { emptyRoom, player, check, clean, defaults } from './room.js'
 import { action, apply, project } from './engine.js'
+import { random } from './roles.js'
 import { customKey } from './words.js'
 
 // Local handoffs are untimed. The authoritative clock is deliberately fixed;
@@ -17,7 +18,7 @@ function customEntry(answer, related) {
   return { id, word, hint, aliases: [], category: 'Custom' }
 }
 
-export function localGame(names, settings = {}, source = 'Random') {
+export function localGame(names, settings = {}, source = 'Random', firstMaster = null) {
   check(source === 'Random' || source === 'Custom', 'Choose a word source.')
   const custom = source === 'Custom'
   check(Array.isArray(names), 'Enter participant names.')
@@ -42,6 +43,14 @@ export function localGame(names, settings = {}, source = 'Random') {
     discussion: 0,
     ...(custom ? { category: 'Random', hint: 'Related word' } : {}),
   })
+  check(
+    firstMaster === null ||
+      (custom && Number.isInteger(firstMaster) && firstMaster >= 0 && firstMaster < roster.length),
+    'Choose a Game Master from the roster.',
+  )
+  // Draw once per session so the results preview and the next handoff always agree.
+  const first = custom ? (firstMaster ?? random(roster.length)) : 0
+  const nextMaster = () => roster[(first + s.round) % roster.length]
   let shown = false
   let master
   const send = (id, type, value, entry) => apply(s, id, action(s, type, value), clock, entry)
@@ -53,7 +62,7 @@ export function localGame(names, settings = {}, source = 'Random') {
   function prepareRound() {
     // In the lobby s.round counts completed rounds. Hiding or retrying a
     // private entry never advances the rotation.
-    master = custom ? roster[s.round % roster.length] : null
+    master = custom ? nextMaster() : null
     s.players = roster.filter((p) => p !== master)
     s.localController = s.players[0].id
     shown = false
@@ -84,7 +93,7 @@ export function localGame(names, settings = {}, source = 'Random') {
     if (custom && s.phase === 'Results') {
       v.sessionPlayers = structuredClone(roster)
       v.master = master.name
-      v.nextMaster = roster[s.round % roster.length].name
+      v.nextMaster = nextMaster().name
     }
     return { ...v, handoff: false }
   }

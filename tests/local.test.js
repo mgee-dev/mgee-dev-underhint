@@ -92,7 +92,7 @@ test('local simultaneous clues are hidden; final guess and invalid setup', () =>
 
 test('custom master chooses privately and returns to play on rematch', () => {
   assert.throws(() => localGame(['a', 'A', 'B', 'C'], {}, 'Custom'), /different name/)
-  const g = localGame(['Setter', 'A', 'B', 'C'], { mode: 'Typed', final: true }, 'Custom')
+  const g = localGame(['Setter', 'A', 'B', 'C'], { mode: 'Typed', final: true }, 'Custom', 0)
   assert.deepEqual(g.view(), { phase: 'Choose word', round: 1, handoff: true, name: 'Setter' })
   assert.throws(() => g.choose('Lantern', 'Light'))
   g.reveal()
@@ -158,7 +158,7 @@ test('custom validation leaves the master in control until both inputs are safe'
       ),
     )
   }
-  const g = localGame(['  Jo  ', ...names], {}, 'Custom')
+  const g = localGame(['  Jo  ', ...names], {}, 'Custom', 0)
   const handoff = { phase: 'Choose word', round: 1, handoff: true, name: 'Jo' }
   assert.deepEqual(g.view(), handoff)
   g.reveal()
