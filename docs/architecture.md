@@ -20,7 +20,11 @@ At Results the local view adds a copy of the full scoreboard and names the curre
 
 Protocol v1 uses HTTPS Piping Server at ppng.io. One GET pairs with one POST. The browser omits cookies, cache and referrer, disallows redirects and bounds frame reads to 64 KiB. Both ends drain POST status streams. No room code is placed in a URL. SHA-512 over domain-separated secret material provides separate path and AES key bytes.
 
-The host creates 80 random bits encoded in 16 unambiguous characters. Guests send an encrypted hello on the shared rendezvous lane with a fresh 128-bit nonce, an ephemeral P-256 public key, a nickname and a version. The host validates the version and reserves a seat. The encrypted nonce-specific reply contains its public key and a random seat ID or an error. Duplicate hellos reuse the reservation. The two endpoints derive a 256-bit capability via ECDH and HKDF-SHA256 bound to the code and nonce. Subsequent traffic is independent of other seats. Possession of the invitation authenticates bootstrap participation, not real identity. See [security](security.md).
+New hosts draw 12 characters with Web Crypto from the same 32-symbol alphabet, excluding I, O, 0 and 1. The lobby and clipboard group them as `XXXX XXXX XXXX`. Joining removes whitespace and hyphens and uppercases ASCII letters before validating the full code. Only 12 and 16 symbols are accepted.
+
+Existing rooms keep all 16 characters through joins and recovery. The code is never truncated or padded. Older clients must refresh to join a new 12-character room. The wire and checkpoint versions stay unchanged.
+
+Guests send an encrypted hello on the shared rendezvous lane with a fresh 128-bit nonce, an ephemeral P-256 public key, a nickname and a version. The host validates the version and reserves a seat. The encrypted nonce-specific reply contains its public key and a random seat ID or an error. Duplicate hellos reuse the reservation. The two endpoints derive a 256-bit capability via ECDH and HKDF-SHA256 bound to the code and nonce. Subsequent traffic is independent of other seats. Possession of the invitation authenticates bootstrap participation, not real identity. See [security](security.md).
 
 ## Delivery and reconciliation
 

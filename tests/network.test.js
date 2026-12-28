@@ -2,7 +2,7 @@ import { action, apply } from '../game/engine.js'
 import { defaults } from '../game/room.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { channel, pair, exchange, code, token, validCode } from '../net/crypto.js'
+import { channel, pair, exchange, code, token, parseCode, validCode } from '../net/crypto.js'
 import { wire, initial, version } from '../net/wire.js'
 import { pause } from '../net/pipe.js'
 import { hostRoom, joinRoom, session } from '../net/session.js'
@@ -52,6 +52,36 @@ async function until(f) {
   assert.fail('Timed out waiting for state')
 }
 const callbacks = (receive) => ({ save() {}, contact() {}, receive })
+test('room codes use 12 unambiguous symbols and accept complete legacy invitations', async () => {
+  for (let i = 0; i < 64; i++) {
+    const room = hostRoom('Host').code
+    assert.match(room, /^[A-HJ-NP-Z2-9]{12}$/)
+    assert.ok(validCode(room))
+  }
+  const short = 'ABCD2345WXYZ'
+  assert.equal(parseCode(' abcd 2345-wxyz '), short)
+  assert.equal((await joinRoom('Guest', 'abcd-2345-wxyz')).code, short)
+  assert.equal((await joinRoom('Guest', 'abcd 2345 wxyz 6789')).code, short + '6789')
+  for (const bad of [
+    null,
+    123456789123,
+    '',
+    'A'.repeat(11),
+    short + 'A',
+    short + 'AB',
+    short + 'ABC',
+    short + 'ABCDE',
+    'ABCD2345WXß',
+    'ABCD2345-WXY!',
+  ]) {
+    await assert.rejects(joinRoom('Guest', bad), /12-character/)
+  }
+  for (const ch of 'IO01') {
+    assert.ok(!validCode(short.slice(1) + ch))
+    assert.ok(!validCode(short + 'ABC' + ch))
+  }
+})
+
 test('ECDH isolation, authenticated paths, tampering and code format', async () => {
   const a = await pair(),
     b = await pair(),

@@ -66,7 +66,7 @@ async function departures(pages) {
   )
   console.log(pages.length, 'players verified leave, closure and cleanup')
 }
-async function run(b, n) {
+async function run(b, n, legacy = false) {
   rooms.clear()
   const pages = await Promise.all(
     Array.from({ length: n }, async (_, i) => {
@@ -98,27 +98,55 @@ async function run(b, n) {
         null,
       )
     }
-    await click(h, 'create')
-    await h.fill('[name=name]', 'Host')
-    await h.click('summary')
-    await checkPasses(h)
-    await h.selectOption('[name=capacity]', String(n))
-    await h.selectOption('[name=mode]', 'Typed')
-    if (n > 3) await h.selectOption('[name=system]', 'Simultaneous')
-    if (real) await h.selectOption('[name=clueTime]', '60')
-    await form(h, 'create')
+    if (legacy) {
+      // Simulate a host reloading an existing room after deployment.
+      await h.evaluate(async () => {
+        const { hostRoom } = await import('./net/session.js')
+        const { save } = await import('./net/recovery.js')
+        const data = hostRoom('Host')
+        data.code = 'ABCD2345WXYZ6789'
+        save(data)
+      })
+      await h.reload()
+    } else {
+      await click(h, 'create')
+      await h.fill('[name=name]', 'Host')
+      await h.click('summary')
+      await checkPasses(h)
+      await h.selectOption('[name=capacity]', String(n))
+      await h.selectOption('[name=mode]', 'Typed')
+      if (n > 3) await h.selectOption('[name=system]', 'Simultaneous')
+      if (real) await h.selectOption('[name=clueTime]', '60')
+      await form(h, 'create')
+    }
     const code = await h.innerText('.code')
+    if (legacy) assert.equal(code, 'ABCD 2345 WXYZ 6789')
+    else assert.match(code, /^[A-HJ-NP-Z2-9]{4}( [A-HJ-NP-Z2-9]{4}){2}$/)
+    if (!real && n === 3) {
+      await h.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+      await h.bringToFront()
+      await click(h, 'copy')
+      await h.getByText('Room code copied', { exact: true }).waitFor()
+      assert.equal(await h.evaluate(() => navigator.clipboard.readText()), code)
+    }
     await Promise.all(
       guests.map(async (p, i) => {
         await click(p, 'join')
         await p.fill('[name=name]', 'Agent ' + (i + 1))
-        await p.fill('[name=code]', code)
+        const input = p.getByPlaceholder('XXXX XXXX XXXX', { exact: true })
+        if (!real && n === 3 && i === 0) {
+          await input.fill('ABCD 2345 WXY')
+          await form(p, 'join')
+          await p.locator('#error').filter({ hasText: '12-character' }).waitFor()
+        }
+        await input.fill(i === 0 ? code.toLowerCase().replaceAll(' ', '-') : code)
         await form(p, 'join')
         await click(p, 'ready')
       }),
     )
     await h.getByRole('button', { name: 'Start game' }).waitFor()
-    console.log(n, 'players connected', real ? 'public' : 'simulated')
+    await Promise.all(guests.map(async (p) => assert.equal(await p.innerText('.code'), code)))
+    console.log(n, 'players connected', real ? 'public' : 'simulated', legacy ? 'legacy' : '12-char')
     if (real && process.env.FULL_ROUND !== '1') {
       await departures(pages)
       return
@@ -475,6 +503,7 @@ async function runCustom(b, count) {
     for (const size of real ? [process.env.PUBLIC_SIZE === '6' ? 6 : 3] : [3, 6, 12])
       await run(b, size)
     if (!real) {
+      await run(b, 3, true)
       await runLocal(b, false)
       await runLocal(b, true)
       await runCustom(b, 3)
