@@ -4,6 +4,8 @@ A private-room social deduction game for 3–12 players. Give clues, compare not
 
 ## Choose a game
 
+Select a mode on the homepage to see its player count, difficulty and win condition. From there you can create an online room or start Pass & Play with that mode selected. **Create room**, **Join room** and **Pass & Play** also work directly from the homepage. In setup, choose a mode with a tap or use the arrow keys. **Advanced settings** shows the options that apply to your game.
+
 | Mode | Active players | What makes it different |
 |---|---|---|
 | Classic | 3–12 | Find the imposters. A caught imposter can steal the win with a final guess if enabled. |
@@ -15,12 +17,14 @@ A private-room social deduction game for 3–12 players. Give clues, compare not
 
 ## Play online
 
-1. Select **Create room**, enter your nickname, choose a mode and review its settings. Share the 12-character room code privately using **Copy room code**. Keep the host tab active.
+1. Select **Create room**, enter your nickname, choose a mode and review its settings. Share the 12-character room code privately using **Copy code**. Keep the host tab active.
 2. Friends select **Join room**, enter the code and ready up. Lowercase letters, spaces and hyphens are accepted. The host starts when everyone is ready. Changing settings resets guest readiness.
 3. Read your private card. In word games, give two rounds of subtle clues. During discussion the host can choose **Another clue round** or **Start voting**. In Odd Question, type one answer. The majority question appears with all answers when submissions close.
-4. Vote privately. In elimination games, surviving players give another round of clues after each elimination until one team wins. Select **Play again** to return to the same lobby. Standings are separate for each mode.
+4. Select another player and choose **Lock vote** to confirm. You can change your selection until you lock it. In elimination games, surviving players give another round of clues after each elimination until one team wins. Select **Play again** to return to the same lobby. Standings are separate for each mode.
 
-**Upgrading from the previous release** Finish existing games before refreshing. This release uses protocol 2. Everyone should refresh and start a new room together. Compatible rooms can still use full 16-character codes. Old clients and saved rooms using protocol 1 cannot continue in this version.
+The newest clues appear first. A check marks a completed clue and a lock means a simultaneous submission is still private. The eye button reopens your card while you’re active. Results show who voted for whom on the final ballot and how many votes each player received. **Skip reveal** finishes the animation immediately. **Settings** offers larger text and reduced motion for both play styles. The game also respects the device’s reduced motion preference.
+
+This presentation update retains protocol 2 and existing recovery data. Compatible rooms can still use full 16-character codes. Protocol 1 clients and saved rooms require a fresh room with updated clients.
 
 See [rules and scoring](docs/rules.md), [architecture and protocol](docs/architecture.md), [security limits](docs/security.md) and the [module map](docs/map.md).
 
@@ -44,7 +48,8 @@ The development server binds all interfaces. Use it on a trusted network only. O
 
 - `npm test` runs the engine, data, protocol and fault-injection tests with Node's built-in test runner. Use `node --test tests/*.test.js` for test names.
 - `npm run browser` requires Playwright resolvable by Node and a Chromium executable. Tested with Playwright 1.62.1 and system Chromium 156. Set `CHROMIUM` if it is outside /usr/bin/chromium. If needed, use the [official Playwright package](https://github.com/microsoft/playwright) for development only. The test starts its own loopback server on port 39127.
-- `npm run check` rebuilds the import map, runs unit tests and plays typed games in 3, 6 and 12 isolated browser contexts with an in-memory relay. The 3-player game reloads all tabs. The larger games use simultaneous clues. The suite also runs all five new modes online and in offline Custom Pass & Play on phone and tablet layouts. Node tests exercise full rotations with 4, 6 and 13 participants.
+- `npm run check` rebuilds the import map, runs unit tests and plays typed games in 3, 6 and 12 isolated browser contexts with an in-memory relay. The 3-player game reloads all tabs. The larger games use simultaneous clues. Chromium covers all six modes online and offline. Presentation checks include responsive layouts, keyboard mode switching, neutral cards, ballot selection, result skipping and reduced motion. Node tests exercise full rotations with 4, 6 and 13 participants.
+- `UNDERHINT_SHOTS=artifacts/screens npm run browser` captures representative screenshots with synthetic players, prompts and an example code. The files stay out of version control.
 - `PUBLIC_RELAY=1 npm run browser` explicitly contacts ppng.io with three test clients. Set `FULL_ROUND=1` as well to play through a rematch. `node tests/public.js` is a separate three-client Node smoke check. Use sparingly. These checks depend on the public relay and network policy. Keep certificate verification enabled.
 - See [checkpoint](CHECKPOINT.md) for measured results and gaps.
 

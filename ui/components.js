@@ -8,6 +8,9 @@ export const esc = (x) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 const paths = {
+  phone: 'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4',
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
   plus: 'M12 4v16M4 12h16',
   enter: 'M14 4h5q2 0 2 2v12q0 2-2 2h-5M3 12h12M10 7l5 5-5 5',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01',
@@ -27,7 +30,7 @@ const paths = {
   shield: 'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6',
 }
 export const icon = (i) =>
-  i ? `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>` : ''
+  i ? `<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>` : ''
 export const button = (a, label, i = '', cls = '', disabled = false) =>
   `<button type="button" data-do="${a}" class="${cls}" ${disabled ? 'disabled' : ''}>${icon(i)}${label}</button>`
 export const symbol = (a, label, i) =>
@@ -51,13 +54,21 @@ const labels = {
   final: 'Final guess',
 }
 export const config = (s) =>
-  `<div class="grid">${Object.entries(options)
-    .filter(([key]) => key !== 'variant')
+  [
+    ['Players', ['capacity', 'imposters', 'undercover']],
+    ['Play', ['category', 'hint', 'mode', 'system', 'final']],
+    ['Timers', ['clueTime', 'discussion', 'voting']],
+  ]
     .map(
-      ([key, values]) =>
-        `<label>${labels[key]}<select name="${key}">${values.map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v}</option>`).join('')}</select></label>`,
+      ([title, keys]) =>
+        `<fieldset class="group"><legend>${title}</legend><div class="grid">${keys
+          .map(
+            (key) =>
+              `<label>${labels[key]}<select name="${key}">${options[key].map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v}</option>`).join('')}</select></label>`,
+          )
+          .join('')}</div></fieldset>`,
     )
-    .join('')}</div><small class="flow-note"></small>`
+    .join('') + '<small class="flow-note"></small>'
 export const readConfig = (form) => ({
   ...Object.fromEntries(
     Object.entries(options).map(([key, values]) => [

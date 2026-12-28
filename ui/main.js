@@ -1,5 +1,7 @@
-import { picker, syncMode } from './mode.js'
-import { game, home, role, scores } from './screens.js'
+import { present, skipMotion, badge } from './presentation.js'
+import { modes } from '../game/modes.js'
+import { picker, syncMode, summary, enableVote } from './mode.js'
+import { game, home, role, scores, passLink } from './screens.js'
 import {
   esc,
   icon,
@@ -33,7 +35,7 @@ function notify(text) {
   }, 4200)
 }
 function countdown() {
-  if (!$('.timer')) return
+  if (!current?.view?.deadline || !$('.timer')) return
   const left = Math.max(0, Math.ceil((current.view.deadline - Date.now() - current.offset) / 1000))
   $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
   $('.timer').classList.toggle('late', left <= 5)
@@ -46,17 +48,20 @@ function render(next) {
   const main = $('main')
   const changed = next?.view?.stage !== old?.view?.stage || !!old !== !!next
   const focus = document.activeElement
-  const control = focus.closest('main') ? focus : null
+  const control = focus?.closest('main') ? focus : null
   const input = $('main input[type=text],main input:not([type]),main input:checked')
   const typed = input?.value
-  if (changed && ['role', 'rules', 'scores'].includes(screen)) dialog.close()
-  const html = next ? game(next) : home
+  if (
+    (changed && ['role', 'rules', 'scores'].includes(screen)) ||
+    (screen === 'role' && next?.status !== 'Connected')
+  )
+    dialog.close()
   if (
     main.dataset.last !== String(next?.view?.rev) + '/' + next?.status + '/' + next?.pending ||
     !next ||
     changed
   ) {
-    main.innerHTML = html
+    main.innerHTML = next ? game(next) : home
     main.dataset.last = String(next?.view?.rev) + '/' + next?.status + '/' + next?.pending
     if (!changed && input && !next?.pending) {
       const fresh =
@@ -64,8 +69,10 @@ function render(next) {
           ? [...main.querySelectorAll('input')].find((i) => i.value === typed)
           : $('main input')
       if (fresh) {
-        if (input.type === 'radio') fresh.checked = true
-        else fresh.value = typed
+        if (input.type === 'radio') {
+          fresh.checked = true
+          enableVote(fresh.form)
+        } else fresh.value = typed
         if (control === input) {
           fresh.focus({ preventScroll: true })
           if (input.type !== 'radio')
@@ -76,6 +83,7 @@ function render(next) {
     if ($('.log')) $('.log').scrollTop = $('.log').scrollHeight
     if (old?.pending && !next?.pending && !changed && $('#chat input'))
       $('#chat input').focus({ preventScroll: true })
+    present(main, next?.view, old?.view)
     if (changed) window.scrollTo(0, 0)
   }
   $('footer').innerHTML =
@@ -92,7 +100,9 @@ function modal(name, title, body) {
   }
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
-  dialog.querySelector('input:not([type=checkbox])')?.focus()
+  present(dialog, name === 'role' ? current.view : { phase: 'Dialog' })
+  if (!matchMedia('(pointer: coarse)').matches)
+    dialog.querySelector('input:not([type=checkbox],[type=radio])')?.focus()
 }
 function end(reason) {
   sessionKey = null
@@ -139,17 +149,34 @@ async function begin(data) {
 const nickname = () => field('name', 'Nickname', 18, 'Enter a nickname', prefs.name)
 const toggle = (key, text) =>
   `<label class="choice"><input type="checkbox" name="${key}" ${prefs[key] ? 'checked' : ''}>${text}</label>`
+dialog.addEventListener('close', () => {
+  if (!dialog.open) dialog.replaceChildren()
+})
+document.addEventListener('change', (e) => enableVote(e.target.form))
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('button')?.dataset.do
   if (!a) return
   try {
     const v = current?.view
     switch (a) {
+      case 'skip-motion':
+        return skipMotion($('main'))
+      case 'inspect': {
+        const mode = e.target.closest('button').dataset.mode
+        if (!Object.hasOwn(modes, mode)) return
+        return modal(
+          a,
+          mode,
+          `<div class="preview" data-mode="${mode}">${badge(mode)}<div class="mode-info">${summary(modes[mode])}</div>
+          ${btn('choose', 'Create online room', 'plus', 'primary')}${passLink(mode)}</div>`,
+        )
+      }
+      case 'choose':
       case 'create':
         return modal(
           a,
           'Create room',
-          `<form id="create">${nickname()}${picker()}<details><summary>Room settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
+          `<form id="create">${nickname()}${picker(a === 'choose' ? $('.preview').dataset.mode : undefined)}<details><summary>Advanced settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
         )
       case 'join':
         return modal(
@@ -175,7 +202,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Room settings',
-          `<form id="rules">${picker(v.settings.variant)}${config(v.settings)}<small>Saving resets ready checks.</small>${submit('Save settings')}</form>`,
+          `<form id="rules">${picker(v.settings.variant)}<details><summary>Advanced settings</summary>${config(v.settings)}</details><small>Saving resets ready checks.</small>${submit('Save settings')}</form>`,
         )
       case 'close':
         return dialog.close()
@@ -200,9 +227,15 @@ document.addEventListener('click', async (e) => {
         return modal(a, 'Scoreboard', scores(v))
       case 'role':
         return modal(a, 'Private role', role(v))
-      case 'copy':
+      case 'copy': {
+        const button = e.target.closest('button')
         await navigator.clipboard.writeText(pretty(current.code))
-        return notify('Room code copied')
+        if (button.isConnected) {
+          button.innerHTML = icon('check') + 'Copied'
+          notify('Room code copied')
+        }
+        return
+      }
       case 'ready':
         return connection.command(a, !v.players.find((p) => p.id === v.id).ready)
       case 'spoken':
@@ -246,6 +279,7 @@ document.addEventListener('submit', async (e) => {
       connection.command('settings', readConfig(form))
       dialog.close()
     } else {
+      if (current?.pending || !f.isConnected) return
       connection.command(id, form.get('text'))
       if (id === 'chat') {
         const el = $('#chat input')

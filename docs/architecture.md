@@ -6,6 +6,14 @@ Native ES modules run in each browser. The host is the sole authority. game/room
 
 The state machine runs Lobby → Role → Clues → Discussion (repeat Clues → Discussion on request) → Voting → optional Final guess → Results → Lobby. A revision increases with mutations. A stage counter changes at phase boundaries, settings changes and each new clue turn or pass. Concurrent votes, ready checks and submissions may share a prior revision within one stage. A future revision, wrong stage, invalid seat, wrong role, invalid command, out-of-turn action or duplicate vote cannot commit. Each action has a UUID. The host keeps the most recent 128 accepted IDs per seat and validates phase rules independently. The synchronous transition to Results scores once.
 
+## Presentation
+
+Online and Pass & Play share the same native radio picker, role, clue board, ballot and results renderers in `ui/mode.js` and `ui/screens.js`. The local setup link accepts only a public mode name checked against the mode registry. No player, invitation, role or custom content goes in the link. Mode selection updates the displayed minimum and relevant settings. The engine still validates submitted settings and actions.
+
+`ui/presentation.js` draws the six inline SVG insignia and animates incoming elements with the Web Animations API. The current mode determines the accent. Neutral cards depend only on their public mode and projected card fields. The reveal animation uses the same timing for every role. Handoffs synchronously replace the private DOM with one button, bypassing animation. The UI never takes transition snapshots. Both the system motion preference and the in-game preference disable animation.
+
+Online renders compare the stage and revision with the previous view. Votes require a selection and an explicit lock. The current selection survives same-stage updates until submission, while a fresh stage such as a runoff gets a blank ballot. The host’s projected wait list drives progress. Only the final result projection supplies vote targets and the full role list. The reveal can finish instantly and never gates buttons, network actions or deadlines. Spectator and elimination displays use the projected active seats and elimination history, including a role only if provided.
+
 ## Game modes
 
 `game/modes.js` defines the six variants. Each declares or inherits its minimum, fixed settings, pool, private card, role labels, opposition count, opening pass count and victory rule. The room validates capacity and the engine checks the actual starting roster. `variant` selects a game and `mode` remains the communication setting. The selector hides incompatible controls and the engine rejects incompatible settings.

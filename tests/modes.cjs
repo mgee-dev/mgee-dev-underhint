@@ -19,10 +19,11 @@ module.exports = async function expansions(b, { url, rooms, pipe, click, phase, 
       odd = variant === 'Odd Question'
     const p = await open(true, n === 6 ? 768 : 375)
     try {
-      await p.selectOption('[name=variant]', variant)
+      await p.getByRole('radio', { name: variant, exact: true }).check()
       await p.selectOption('[name=source]', 'Custom')
       await p.selectOption('[name=count]', String(n + 1))
       await p.selectOption('[name=firstMaster]', '0')
+      await p.click('summary')
       assert.ok(await p.locator('[name=final]').isHidden())
       await fits(p)
       await form(p, 'setup')
@@ -55,13 +56,16 @@ module.exports = async function expansions(b, { url, rooms, pipe, click, phase, 
             find('#clue').requestSubmit()
           } else if (find('[data-do=vote]')) find('[data-do=vote]').click()
           else if (find('#vote')) {
-            find('#vote input').checked = true
+            find('#vote input').click()
             find('#vote').requestSubmit()
           } else throw Error('Unexpected local phase')
         }, step)
       }
       assert.equal(await p.locator('tbody tr').count(), n + 1)
-      await fits(p)
+      for (const width of [375, 768, 1280]) {
+        await p.setViewportSize({ width, height: 800 })
+        await fits(p)
+      }
       await click(p, 'rematch')
       assert.equal(await p.locator('[data-do=reveal]').textContent(), 'Player 2')
       await click(p, 'reveal')
@@ -72,13 +76,15 @@ module.exports = async function expansions(b, { url, rooms, pipe, click, phase, 
     }
 
     rooms.clear()
-    const pages = await Promise.all(Array.from({ length: n }, (_, i) => open(false, i ? 375 : 768)))
+    const pages = await Promise.all(
+      Array.from({ length: n }, (_, i) => open(false, i === 0 ? 1280 : i === 1 ? 768 : 375)),
+    )
     const [host, ...guests] = pages
     const all = (fn) => Promise.all(pages.map(fn))
     try {
       await click(host, 'create')
       await host.fill('[name=name]', 'P0')
-      await host.selectOption('[name=variant]', variant)
+      await host.getByRole('radio', { name: variant, exact: true }).check()
       await host.click('summary')
       if (!odd) await host.selectOption('[name=system]', 'Simultaneous')
       await form(host, 'create')

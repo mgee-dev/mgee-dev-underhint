@@ -278,6 +278,7 @@ async function runLocal(b, final) {
     const passes = final ? 4 : 2
     await p.selectOption('[name=count]', '3')
     await p.fill('[name=p0]', names[0])
+    await p.click('summary')
     await p.selectOption('[name=mode]', 'Typed')
     await p.selectOption('[name=final]', String(final))
     await form(p, 'setup')
@@ -382,6 +383,7 @@ async function runCustom(b, count) {
     assert.equal(await source.inputValue(), 'Random')
     assert.ok(await picker.isHidden())
     await checkPasses(p)
+    await p.click('summary')
     await p.selectOption('[name=category]', 'Animals')
     await source.selectOption('Custom')
     assert.ok(await p.locator('[name=category]').isHidden())
@@ -523,6 +525,7 @@ async function runCustom(b, count) {
       await runLocal(b, true)
       await runCustom(b, 3)
       await runCustom(b, 12)
+      await require('./presentation.cjs')(b,url)
       await require('./modes.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
     }
     assert.deepEqual(errors, [])

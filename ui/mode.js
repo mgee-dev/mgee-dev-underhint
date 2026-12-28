@@ -1,13 +1,19 @@
+import { badge } from './presentation.js'
 import { modes, rules } from '../game/modes.js'
-import { esc, field, button as btn } from './components.js'
+import { esc, field, button as btn, icon, submit } from './components.js'
 
 export function picker(value = 'Classic') {
-  return `<div class="mode-picker"><label>Game mode<select name="variant">${Object.keys(modes)
-    .map((key) => `<option ${value === key ? 'selected' : ''}>${key}</option>`)
-    .join('')}</select></label><div class="mode-info" aria-live="polite"></div></div>`
+  return `<fieldset class="mode-picker"><legend>Game mode</legend><div class="options">${Object.keys(
+    modes,
+  )
+    .map(
+      (key) =>
+        `<label data-mode="${key}"><input type="radio" name="variant" value="${key}" ${value === key ? 'checked' : ''}>${badge(key)}${key}</label>`,
+    )
+    .join('')}</div><div class="mode-info" aria-live="polite"></div></fieldset>`
 }
 export function summary(m) {
-  return `<small>${m.min}–12 players · ${m.level}</small><p>${m.description}</p><b>How to win</b><br>${m.win}`
+  return `<small>${icon('users')}${m.min}–12 players · ${m.level}</small><p>${m.description}</p><b>How to win</b> · ${m.win}`
 }
 export function syncMode(form) {
   const f = form.elements,
@@ -18,7 +24,13 @@ export function syncMode(form) {
     option.disabled = Number(option.value) < m.min + Number(custom)
   if (Number(capacity.value) < m.min + Number(custom))
     capacity.value = String(m.min + Number(custom))
-  form.querySelector('.mode-info').innerHTML = summary(m)
+  if (form.dataset.mode !== f.variant.value) {
+    form.dataset.mode = f.variant.value
+    form.querySelector('.mode-info').innerHTML = summary(m)
+  }
+  const together = !m.fixed.system && f.system.value === 'Simultaneous'
+  f.mode.querySelector('[value=Spoken]').disabled = together
+  if (together && f.mode.value === 'Spoken') f.mode.value = 'Typed'
   for (const key of ['category', 'hint', 'mode', 'system', 'imposters', 'undercover', 'final']) {
     f[key].closest('label').hidden =
       Object.hasOwn(m.fixed, key) || (custom && ['category', 'hint'].includes(key))
@@ -89,7 +101,7 @@ export function discussion(v, host, end) {
       : v.canExtend
         ? btn('another', 'Another clue round')
         : '<p>The clue board is full.</p>'
-  return extra + btn(end, 'Start voting', 'lock', 'primary')
+  return '<div class="decide">' + extra + btn(end, 'Start voting', 'lock', 'primary') + '</div>'
 }
 export const majority = (v) =>
   v.majority ? `<p class="notice">Majority question · ${esc(v.majority)}</p>` : ''
@@ -100,7 +112,27 @@ export function ballotTitle(v) {
     : 'Vote for ' +
         (m.target === 'Undercover' ? 'an undercover player' : 'an ' + m.target.toLowerCase())
 }
-export function reveal(v) {
+
+export function ballot(v, local = false) {
+  const cast = v.active.length - v.wait.length
+  const voting = v.wait.includes(v.id)
+  const choices = v.players
+    .filter((p) => p.id !== v.id && v.candidates.includes(p.id))
+    .map(
+      (p) =>
+        `<label class="choice"><input type="radio" name="text" value="${esc(p.id)}" required>${esc(p.name)}${icon('check')}</label>`,
+    )
+    .join('')
+  return `<h3>${ballotTitle(v)}</h3>${majority(v)}
+  <div class="progress"><progress value="${cast}" max="${v.active.length}" aria-label="Votes locked"></progress><small>${cast} of ${v.active.length} votes locked</small></div>
+  ${v.runoff ? '<p>If the runoff ties, a random draw decides who leaves.</p>' : ''}
+  ${voting ? `<form id="vote"><small>Choose privately. Locking your vote is final.</small><div class="ballot">${choices}</div>${submit(local ? 'Lock vote &amp; pass' : 'Lock vote', 'lock', true)}</form>` : `<p role="status" class="notice confirmed">${icon('check')}Your vote is locked</p>`}`
+}
+export function enableVote(form) {
+  if (form?.id === 'vote') form.querySelector('button').disabled = !form.elements.text.value
+}
+
+export function reveal(v, actions) {
   const m = rules(v),
     r = v.result,
     q = m.pool === 'questions'
@@ -118,18 +150,35 @@ export function reveal(v) {
       : 'All opponents were eliminated.'
     : r.steal
       ? 'The final guess stole the win.'
-      : r.accused
-        ? name(r.accused) + ' was accused.'
-        : 'No clear vote.'
+      : !r.accused
+        ? 'No clear vote.'
+        : r.spyWin
+          ? 'The group chose the wrong player.'
+          : 'The group caught their target.'
   const items = [
     [q ? 'Majority question' : 'Secret word', r.word],
     [q ? 'Other question' : 'Alternative word', r.other],
-    ['Hint', r.hint],
+    [m.team === 'Insider' ? 'Group hint' : 'Hint', r.hint],
     ['Final guess', r.guess],
   ]
-  return `<h2>${winner}</h2><p>${reason}</p><dl>${items
-    .filter(([, value]) => value)
-    .map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`)
-    .join('')}</dl>
-  ${history(v)}<h3>Roles &amp; final votes</h3>${v.order.map((id) => `<div class="row"><b>${name(id)} <em>${esc(r.roles[id])}</em></b><span>${r.votes[id] ? '→ ' + name(r.votes[id]) : r.voters.includes(id) ? 'Abstained' : 'Spectator'}</span></div>`).join('')}`
+
+  const votes = Object.values(r.votes)
+  const total = (id) => votes.filter((x) => x === id).length
+  return `<div class="finish">
+    <div class="verdict">${r.accused ? (m.elimination ? 'Eliminated' : 'Accused') + ' · <b>' + name(r.accused) + '</b>' : 'No accusation'}</div>
+    <div class="winner">${icon('trophy')}<h2>${winner}</h2><p>${reason}</p></div>
+    ${btn('skip-motion', 'Skip reveal', '', 'plain skip-motion')}</div>
+    <dl class="answers">${items
+      .filter(([, value]) => value)
+      .map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`)
+      .join('')}</dl>
+    ${actions}${history(v)}<section class="tally"><h3>Roles &amp; final votes</h3>
+    <div class="key"><span>Player / Role</span><span>Voted for</span><span>Votes</span></div>
+    ${[...v.order]
+      .sort((a, b) => total(b) - total(a))
+      .map(
+        (id) =>
+          `<div class="row"><div><b>${name(id)}</b><em class="${r.spies.includes(id) ? 'enemy' : ''}">${esc(r.roles[id])}</em></div><span>${r.votes[id] ? name(r.votes[id]) : r.voters.includes(id) ? 'Abstained' : 'Spectator'}</span><b>${total(id)}</b></div>`,
+      )
+      .join('')}</section>`
 }
