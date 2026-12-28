@@ -16,3 +16,7 @@
 Chromium tests at 375 and 768 pixels passed name-only handoffs, outside taps, hiding, simulated visibility and freeze events, voting, results, rematch and reload. The tablet case includes a successful final guess. Role assertions use DOM text to ignore uppercase heading styles. Physical app switching and OS previews remain unverified. Handoffs rely on players respecting the displayed name.
 
 Full `npm run check` passed all 27 Node tests, 3/6/12-seat simulated online rounds and both local Chromium scenarios.
+
+## Custom word setter
+
+Added an optional custom word source for Pass & Play. A separate, non-playing setter receives the same private handoff before each round and supplies a word and related hint. Their name cannot duplicate a player's; they are excluded from the game roster and scoring. The default random-word mode and online action payloads are unchanged. Added regression coverage; tests still need execution on this branch.
