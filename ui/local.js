@@ -22,6 +22,14 @@ function names() {
     field('p'+i, 'Player '+(i+1), 18, 'Nickname', old[i] ?? 'Player '+(i+1))
   ).join('')
 }
+function wordSource() {
+  const custom = main.querySelector('[name=source]').value === 'Custom'
+  for (const key of ['setter', 'category', 'hint']) {
+    const el = main.querySelector('[name=' + key + ']')
+    el.disabled = key === 'setter' ? !custom : custom
+    el.closest('label').hidden = el.disabled
+  }
+}
 function setHandoff(covered) {
   document.documentElement.classList.toggle('local-handoff', covered)
   document.querySelector('meta[name="theme-color"]').content = covered ? '#000000' : '#111110'
@@ -30,7 +38,9 @@ function setup() {
   setHandoff(false)
   game = null
   main.innerHTML = panel('<small class="accent">One device</small><h2>Pass &amp; Play</h2><p>Gather 3–12 players. Pass the device to the player named on the black screen. Tap your name only when everyone else is looking away. No internet connection is needed during a loaded game.</p><form id="setup">' +
-    select('count','Players',options.capacity,5) + '<div id="names" class="grid"></div><div class="grid">' +
+    select('count','Active players',options.capacity,5) + '<div id="names" class="grid"></div>' +
+    select('source','Word source',['Random','Custom'],'Random') +
+    field('setter','Word setter (does not play)',18,'Enter a separate nickname') + '<div class="grid">' +
     select('category','Category',options.category,'Random') +
     select('imposters','Imposters',options.imposters,1) +
     select('hint','Imposter hint',options.hint,'Related word') +
@@ -38,8 +48,9 @@ function setup() {
     select('system','Clue order',options.system,'Sequential') +
     select('passes','Clue rounds',options.passes,1) +
     select('final','Final guess',options.final,true) +
-    '</div><small>Take your time: local rounds have no timers. Simultaneous clues must be typed.</small>' + submit('Start game','check') + '</form>')
+    '</div><small>Custom words require a separate non-playing setter, who chooses the word and hint every round. Local rounds have no timers. Simultaneous clues must be typed.</small>' + submit('Start game','check') + '</form>')
   names()
+  wordSource()
 }
 function board(v) {
   if (!v.clues?.length) return ''
@@ -63,6 +74,10 @@ function render() {
   const hide = btn('hide','Hide my screen','lock','plain')
   let html = ''
   switch(v.phase) {
+    case 'Choose word':
+      html = heading + '<h2>' + esc(v.name) + '</h2><p>Choose a secret word and a related hint. Only ordinary players see the word; imposters see the hint. You are not playing or voting this round.</p>' +
+        '<form id="custom-word">' + field('word','Secret word',80,'Enter the secret word') + field('hint','Imposter hint',48,'Enter a related hint') + submit('Lock word &amp; pass','lock') + '</form>' + hide
+      break
     case 'Role':
       html = heading + '<h2>' + name(v,v.id) + '</h2>' + role(v) + btn('confirm','Hide &amp; pass','check','primary') + hide
       break
@@ -96,7 +111,10 @@ function render() {
   main.innerHTML = panel(html) + (['Clues','Discussion','Voting'].includes(v.phase) ? '<div class="local-board">'+board(v)+'</div>' : '')
   window.scrollTo(0,0)
 }
-main.addEventListener('change', e => { if(e.target.name === 'count') names() })
+main.addEventListener('change', e => {
+  if(e.target.name === 'count') names()
+  if(e.target.name === 'source') wordSource()
+})
 main.addEventListener('submit', e => {
   e.preventDefault()
   const f = new FormData(e.target)
@@ -104,10 +122,11 @@ main.addEventListener('submit', e => {
     if (e.target.id === 'setup') {
       const n = Number(f.get('count'))
       game = localGame(Array.from({length:n},(_,i)=>f.get('p'+i)), {
-        imposters:Number(f.get('imposters')), category:f.get('category'), hint:f.get('hint'),
+        imposters:Number(f.get('imposters')), category:f.get('category') ?? 'Random', hint:f.get('hint') ?? 'Related word',
         mode:f.get('mode'), system:f.get('system'), passes:Number(f.get('passes')), final:f.get('final')==='true',
-      })
-    } else if (e.target.id === 'discuss') game.discuss(f.get('who'),f.get('text'))
+      }, f.get('source') === 'Custom' ? f.get('setter') : null)
+    } else if (e.target.id === 'custom-word') game.choose(f.get('word'),f.get('hint'))
+    else if (e.target.id === 'discuss') game.discuss(f.get('who'),f.get('text'))
     else game.advance(f.get('text'))
     render()
   } catch (err) { error(err.message) }
