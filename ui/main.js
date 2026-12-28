@@ -6,13 +6,13 @@ import {
   symbol,
   submit,
   field,
+  pretty,
   config,
   readConfig,
   help,
 } from './components.js'
 import { load, store, applyPrefs } from './settings.js'
 import { defaults, clean } from '../game/room.js'
-import { parseCode } from '../net/crypto.js'
 import { session, hostRoom, joinRoom } from '../net/session.js'
 import { restore, save, clear } from '../net/recovery.js'
 
@@ -149,7 +149,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Join room',
-          `<form id="join">${nickname()}${field('code', 'Room code', 24, 'XXXX XXXX XXXX XXXX')}${submit('Join room', 'enter')}</form>`,
+          `<form id="join">${nickname()}${field('code', 'Room code', 24, 'XXXX XXXX XXXX')}${submit('Join room', 'enter')}</form>`,
         )
       case 'help':
         return modal(a, 'How to play', help + btn('close', 'Got it', '', 'primary'))
@@ -195,7 +195,7 @@ document.addEventListener('click', async (e) => {
       case 'role':
         return modal(a, 'Private role', role(v))
       case 'copy':
-        await navigator.clipboard.writeText(current.code)
+        await navigator.clipboard.writeText(pretty(current.code))
         return notify('Room code copied')
       case 'ready':
         return connection.command(a, !v.players.find((p) => p.id === v.id).ready)
@@ -230,7 +230,7 @@ document.addEventListener('submit', async (e) => {
       await begin(
         id === 'create'
           ? hostRoom(name, readConfig(form))
-          : await joinRoom(name, parseCode(form.get('code'))),
+          : await joinRoom(name, form.get('code')),
       )
     } else if (id === 'settings') {
       for (const k of ['reduce', 'large', 'remember']) prefs[k] = form.has(k)

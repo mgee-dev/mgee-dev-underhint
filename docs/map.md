@@ -23,6 +23,6 @@
 | [tests/rotation.test.js](../tests/rotation.test.js) | game/local.js |
 | [ui/components.js](../ui/components.js) | game/room.js |
 | [ui/local.js](../ui/local.js) | game/local.js, game/room.js, ui/components.js, ui/screens.js, ui/settings.js |
-| [ui/main.js](../ui/main.js) | ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/crypto.js, net/session.js, net/recovery.js |
+| [ui/main.js](../ui/main.js) | ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/session.js, net/recovery.js |
 | [ui/screens.js](../ui/screens.js) | ui/components.js, game/scoring.js |
 | [ui/settings.js](../ui/settings.js) |  |

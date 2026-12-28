@@ -1,6 +1,6 @@
 import { apply, project, tick, action } from '../game/engine.js'
 import { room, add, check, remove } from '../game/room.js'
-import { channel, code, token, pair, exchange, validCode } from './crypto.js'
+import { channel, code, token, pair, exchange, parseCode, validCode } from './crypto.js'
 import { endpoint, piping, pause, backoff } from './pipe.js'
 import { wire, initial, version } from './wire.js'
 import { rate, presence, validView, recovery, lifetime } from './protocol.js'
@@ -12,8 +12,9 @@ export const hostRoom = (name, settings) => ({
   peers: {},
   expires: Date.now() + lifetime,
 })
-export async function joinRoom(name, roomCode) {
-  check(validCode(roomCode), 'Check the 16-character code.')
+export async function joinRoom(name, input) {
+  const roomCode = parseCode(input)
+  check(validCode(roomCode), 'Enter a 12-character code or all 16 characters for an older room.')
   return {
     host: false,
     code: roomCode,

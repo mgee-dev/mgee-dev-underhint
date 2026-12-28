@@ -2,10 +2,21 @@ const bytes = new TextEncoder()
 const hex = (data) =>
   Array.from(new Uint8Array(data), (n) => n.toString(16).padStart(2, '0')).join('')
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const codeLength = 12
 export const code = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => alphabet[n % 32]).join('')
-export const parseCode = (text) => text.toUpperCase().replace(/[\s-]/g, '')
-export const validCode = (text) => /^[A-HJ-NP-Z2-9]{16}$/.test(text)
+  Array.from(
+    crypto.getRandomValues(new Uint8Array(codeLength)),
+    (n) => alphabet[n % alphabet.length],
+  ).join('')
+export function parseCode(text) {
+  if (typeof text !== 'string' || /[^a-zA-Z0-9\s-]/.test(text)) return ''
+  return text.replace(/[\s-]/g, '').toUpperCase()
+}
+// Pre-update invitations remain valid in full for the lifetime of their rooms.
+export const validCode = (text) =>
+  typeof text === 'string' &&
+  (text.length === codeLength || text.length === 16) &&
+  [...text].every((ch) => alphabet.includes(ch))
 export const token = () => hex(crypto.getRandomValues(new Uint8Array(16)))
 const curve = { name: 'ECDH', namedCurve: 'P-256' }
 export async function pair() {
