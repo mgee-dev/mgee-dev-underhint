@@ -1,5 +1,5 @@
 import { localGame } from '../game/local.js'
-import { options } from '../game/room.js'
+import { options, defaults } from '../game/room.js'
 import { esc, button as btn, submit, field, icon } from './components.js'
 import { role, scores } from './screens.js'
 import { load, applyPrefs } from './settings.js'
@@ -36,20 +36,36 @@ const panel = (html) =>
   html +
   '<div id="error" role="alert"></div></section>'
 function names() {
-  const count = Number(document.querySelector('[name=count]').value)
-  const imposters = main.querySelector('[name=imposters]')
-  for (const option of imposters.options) option.disabled = Number(option.value) * 2 >= count
-  if (Number(imposters.value) * 2 >= count) imposters.value = String(Math.floor((count - 1) / 2))
-  const old = [...document.querySelectorAll('#names input')].map((el) => el.value)
-  document.querySelector('#names').innerHTML = Array.from({ length: count }, (_, i) =>
-    field('p' + i, 'Player ' + (i + 1), 18, 'Nickname', old[i] ?? 'Player ' + (i + 1)),
-  ).join('')
+  const { count, source, imposters } = main.querySelector('#setup').elements
+  const custom = source.value === 'Custom'
+  const active = Number(count.value) - Number(custom)
+  for (const option of imposters.options) option.disabled = Number(option.value) * 2 >= active
+  if (Number(imposters.value) * 2 >= active) imposters.value = String(Math.floor((active - 1) / 2))
+  const old = [...main.querySelectorAll('#names input')].map((el) => el.value)
+  main.querySelector('#names').innerHTML = Array.from({ length: Number(count.value) }, (_, i) => {
+    const label = 'Player ' + (i + 1)
+    return field(
+      'p' + i,
+      label + (custom && !i ? ' · First Game Master' : ''),
+      18,
+      'Nickname',
+      old[i] ?? label,
+    )
+  }).join('')
+  main.querySelector('.master-field strong').textContent =
+    active + ' active players + 1 Game Master'
 }
 function wordSource() {
-  const custom = main.querySelector('[name=source]').value === 'Custom'
   const form = main.querySelector('#setup')
+  const custom = form.elements.source.value === 'Custom'
+  const count = form.elements.count
+  const total = Number(count.value)
+  const sizes = options.capacity.map((n) => n + Number(custom))
+  count.replaceChildren(...sizes.map((n) => new Option(n, n)))
+  count.value = String(Math.max(sizes[0], Math.min(sizes.at(-1), total)))
+  form.querySelector('.count-label').textContent = custom ? 'Total participants' : 'Active players'
   form.querySelector('.master-field').hidden = !custom
-  form.elements.setter.disabled = !custom
+  names()
   for (const field of [form.elements.category, form.elements.hint]) {
     field.disabled = custom
     field.closest('label').hidden = custom
@@ -72,11 +88,11 @@ function setup() {
     <form id="setup">
       <div class="grid">
         ${select('source', 'Word Source', ['Random', 'Custom'], 'Random')}
-        ${select('count', 'Active players', options.capacity, 5)}
+        ${select('count', '<span class="count-label">Active players</span>', options.capacity, 5)}
       </div>
       <div class="master-field" hidden>
-        ${field('setter', 'Game Master name', 18, 'Enter a separate nickname')}
-        <small>The Game Master sets the word and hint privately each round. They sit out and don’t count toward the 3–12 players.</small>
+        <strong></strong>
+        <small>Everyone takes a turn in list order. The Game Master chooses the word and hint, sits out this round and plays again next round.</small>
       </div>
       <div id="names" class="grid"></div>
       <div class="grid">
@@ -85,13 +101,12 @@ function setup() {
         ${select('imposters', 'Imposters', options.imposters, 1)}
         ${select('mode', 'Communication', options.mode, 'Mixed')}
         ${select('system', 'Clue order', options.system, 'Sequential')}
-        ${select('passes', 'Clue rounds', options.passes, 1)}
+        ${select('passes', 'Clue rounds', options.passes, defaults.passes)}
         ${select('final', 'Final guess', options.final, true)}
       </div>
       <small>Local rounds have no timers. Simultaneous clues must be typed.</small>
       ${submit('Start game', 'check')}
     </form>`)
-  names()
   wordSource()
 }
 function board(v) {
@@ -161,7 +176,7 @@ function render() {
         heading +
         '<h2>' +
         name(v, v.id) +
-        '</h2><p>Clue ' +
+        '</h2><p class="clue-progress">Clue Round ' +
         v.pass +
         ' of ' +
         v.settings.passes +
@@ -256,7 +271,10 @@ function render() {
           )
           .join('') +
         '<h3>Session scores</h3>' +
-        scores(v) +
+        (v.master
+          ? `<p>Game Master this round · ${esc(v.master)}<br>Next Game Master · <b>${esc(v.nextMaster)}</b></p>`
+          : '') +
+        scores(v.sessionPlayers ? { ...v, players: v.sessionPlayers } : v) +
         btn('rematch', 'Next round', 'check', 'primary') +
         btn('quit', 'End local game', '', 'plain')
       break
@@ -290,7 +308,7 @@ main.addEventListener('submit', (e) => {
           passes: Number(f.get('passes')),
           final: f.get('final') === 'true',
         },
-        f.get('source') === 'Custom' ? (f.get('setter') ?? '') : null,
+        f.get('source'),
       )
     } else if (e.target.id === 'custom-word') {
       game.choose(f.get('word'), f.get('hint'))

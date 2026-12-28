@@ -300,7 +300,8 @@ async function table(t) {
     if (phase !== 'Role') {
       play(id, 'confirm')
       play('host', 'confirm')
-      for (const seat of h.game.order) play(seat, 'clue', 'Fixture')
+      for (let i = 0; i < h.game.settings.passes; i++)
+        for (const seat of h.game.order) play(seat, 'clue', 'Fixture')
       play('host', 'end')
       play(other, 'vote', id)
       if (phase === 'Final guess') play(id, 'vote', other)
@@ -442,8 +443,11 @@ test('offline seat cannot stall unlimited clues, voting, scoring or the next lob
   clients[2].command('clue', 'Sample B')
   await until(() => h.game.clues[0].length === 2)
   seat.offlineSince -= 30001
+  await until(() => views[2].view.pass === 2 && !views[2].pending)
+  clients[0].command('clue', 'Second A')
+  clients[2].command('clue', 'Second B')
   await until(() => views[2].view.phase === 'Discussion')
-  assert.equal(h.game.clues[0].find((c) => c.id === id).text, 'Skipped')
+  for (const pass of h.game.clues) assert.equal(pass.find((c) => c.id === id).text, 'Skipped')
   h.peers[id].last -= 600000
   await until(() => h.peers[id].closed)
   h.peers[id].retired -= 60001

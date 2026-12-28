@@ -6,7 +6,7 @@ export const defaults = {
   hint: 'Related word',
   mode: 'Mixed',
   system: 'Sequential',
-  passes: 1,
+  passes: 2,
   clueTime: 30,
   discussion: 90,
   voting: 45,
@@ -20,7 +20,7 @@ export const options = {
   hint: ['Related word', 'Category only', 'No hint'],
   mode: ['Mixed', 'Typed', 'Spoken'],
   system: ['Sequential', 'Simultaneous'],
-  passes: [1, 2, 3],
+  passes: [2, 3],
   clueTime: [15, 30, 60, 0],
   discussion: [30, 60, 90, 120, 180, 0],
   voting: [15, 30, 45, 60, 90, 120],
@@ -53,17 +53,10 @@ export function validate(settings, n) {
     'Spoken clues require sequential turns.',
   )
 }
-export function add(s, id, name) {
-  check(s.phase === 'Lobby', 'A round is in progress.')
-  check(s.players.length < s.settings.capacity, 'Room full.')
-  name = clean(name, 18)
-  check(
-    !s.players.some((p) => p.id === id || p.name.toLowerCase() === name.toLowerCase()),
-    'Nickname already taken.',
-  )
-  s.players.push({
+export function player(id, name) {
+  return {
     id,
-    name,
+    name: clean(name, 18),
     ready: id === 'host',
     online: true,
     rounds: 0,
@@ -72,12 +65,22 @@ export function add(s, id, name) {
     imposter: 0,
     correct: 0,
     steals: 0,
-  })
+  }
+}
+export function add(s, id, name) {
+  check(s.phase === 'Lobby', 'A round is in progress.')
+  check(s.players.length < s.settings.capacity, 'Room full.')
+  const seat = player(id, name)
+  check(
+    !s.players.some((p) => p.id === id || p.name.toLowerCase() === seat.name.toLowerCase()),
+    'Nickname already taken.',
+  )
+  s.players.push(seat)
   s.rev++
 }
-export function room(name, settings = defaults) {
+export function emptyRoom(settings) {
   validate(settings, 1)
-  const s = {
+  return {
     settings,
     players: [],
     phase: 'Lobby',
@@ -88,6 +91,9 @@ export function room(name, settings = defaults) {
     previous: [],
     seen: {},
   }
+}
+export function room(name, settings = defaults) {
+  const s = emptyRoom(settings)
   add(s, 'host', name)
   return s
 }

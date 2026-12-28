@@ -877,11 +877,10 @@ html.local-handoff,
   border-radius: 12px;
   background: #ffffff05;
 }
-.master-field label {
+.master-field strong,
+.clue-progress {
   color: var(--gold);
-}
-.master-field input {
-  color: var(--ink);
+  font-weight: 700;
 }
 .local-panel:has(#custom-word) h2 {
   margin-top: 10px;

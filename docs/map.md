@@ -20,6 +20,7 @@
 | [tests/local.test.js](../tests/local.test.js) | game/local.js, game/words.js |
 | [tests/network.test.js](../tests/network.test.js) | game/engine.js, game/room.js, net/crypto.js, net/wire.js, net/pipe.js, net/session.js, net/protocol.js |
 | [tests/public.js](../tests/public.js) | net/session.js |
+| [tests/rotation.test.js](../tests/rotation.test.js) | game/local.js |
 | [ui/components.js](../ui/components.js) | game/room.js |
 | [ui/local.js](../ui/local.js) | game/local.js, game/room.js, ui/components.js, ui/screens.js, ui/settings.js |
 | [ui/main.js](../ui/main.js) | ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/crypto.js, net/session.js, net/recovery.js |

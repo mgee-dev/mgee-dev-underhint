@@ -42,6 +42,10 @@ const form = async (p, id, text) => {
   await p.locator('#' + id + ' button').click()
 }
 const phase = (p, title) => p.getByRole('heading', { name: title, exact: true }).first().waitFor()
+async function checkPasses(p) {
+  assert.equal(await p.inputValue('[name=passes]'), '2')
+  assert.deepEqual(await p.locator('[name=passes] option').allTextContents(), ['2', '3'])
+}
 async function departures(pages) {
   const [host, guest] = pages
   await click(guest, 'leave')
@@ -97,6 +101,7 @@ async function run(b, n) {
     await click(h, 'create')
     await h.fill('[name=name]', 'Host')
     await h.click('summary')
+    await checkPasses(h)
     await h.selectOption('[name=capacity]', String(n))
     await h.selectOption('[name=mode]', 'Typed')
     if (n > 3) await h.selectOption('[name=system]', 'Simultaneous')
@@ -125,8 +130,16 @@ async function run(b, n) {
     assert.equal(roles.filter((r) => /imposter/i.test(r)).length, 1)
     const word = await pages[spy === 0 ? 1 : 0].innerText('.role strong')
     if (n === 3 && !real) {
-      // Discard orphaned in-memory HTTP readers just as a socket close would.
+      // Recover a pre-update one-pass host without changing the private cards.
       rooms.clear()
+      await h.addInitScript(() => {
+        const key = 'underhint:' + location.pathname
+        const data = JSON.parse(sessionStorage.getItem(key))
+        if (data?.host) {
+          data.game.settings.passes = 1
+          sessionStorage.setItem(key, JSON.stringify(data))
+        }
+      })
       await Promise.all(pages.map((p) => p.reload()))
       await Promise.all(pages.map((p) => phase(p, 'Private role')))
       assert.equal(await pages[spy === 0 ? 1 : 0].innerText('.role strong'), word)
@@ -135,7 +148,15 @@ async function run(b, n) {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await Promise.all(pages.map(width))
     await Promise.all(pages.map((p) => click(p, 'confirm')))
-    await Promise.all(pages.map((p, i) => form(p, 'clue', 'Clue ' + i)))
+    for (const pass of [1, 2]) {
+      await Promise.all(
+        pages.map(async (p, i) => {
+          await p.locator('.clue-progress').filter({ hasText: 'Clue Round ' + pass + ' of 2' }).waitFor()
+          assert.equal(await p.locator('[data-do=end], #vote').count(), 0)
+          await form(p, 'clue', 'Clue ' + pass + ' ' + i)
+        }),
+      )
+    }
     await Promise.all(pages.map((p) => phase(p, 'Discussion')))
     await form(guests[0], 'chat', '<b>private test</b>')
     await h.getByText('<b>private test</b>').waitFor()
@@ -210,6 +231,9 @@ async function runLocal(b, final) {
   try {
     await p.goto(url)
     await p.getByRole('link', { name: /Pass & Play/ }).click()
+    await checkPasses(p)
+    const passes = final ? 3 : 2
+    await p.selectOption('[name=passes]', String(passes))
     await p.selectOption('[name=count]', '3')
     await p.fill('[name=p0]', names[0])
     await p.selectOption('[name=mode]', 'Typed')
@@ -238,9 +262,12 @@ async function runLocal(b, final) {
       await click(p, 'confirm')
     }
     assert.ok(spy && word)
-    for (let i = 0; i < 3; i++) {
-      await reveal()
-      await form(p, 'clue', 'Sample clue ' + i)
+    for (let pass = 1; pass <= passes; pass++) {
+      for (let i = 0; i < 3; i++) {
+        await reveal()
+        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass + ' of ' + passes)
+        await form(p, 'clue', 'Sample clue ' + pass + ' ' + i)
+      }
     }
     await phase(p, 'Discuss the clues')
     await click(p, 'vote')
@@ -273,7 +300,7 @@ async function runCustom(b, count) {
   const p = await b.newPage({ viewport, isMobile: true, hasTouch: true })
   const requests = []
   const master = 'Quizmaster'
-  const names = Array.from({ length: count }, (_, i) => 'Player ' + (i + 1))
+  const names = Array.from({ length: count }, (_, i) => 'Player ' + (i + 2))
   const text = () => p.locator('main').innerText()
   const wordField = p.locator('#custom-word [name=word]')
   const hintField = p.locator('#custom-word [name=hint]')
@@ -308,7 +335,7 @@ async function runCustom(b, count) {
     await p.context().setOffline(true)
     const source = p.getByLabel('Word Source')
     assert.equal(await source.inputValue(), 'Random')
-    assert.ok(await p.locator('[name=setter]').isHidden())
+    await checkPasses(p)
     await p.selectOption('[name=category]', 'Animals')
     await source.selectOption('Custom')
     assert.ok(await p.locator('[name=category]').isHidden())
@@ -316,15 +343,19 @@ async function runCustom(b, count) {
     await source.selectOption('Random')
     assert.equal(await p.locator('[name=category]').inputValue(), 'Animals')
     await source.selectOption('Custom')
-    await p.selectOption('[name=count]', String(count))
+    const total = p.getByLabel('Total participants')
+    assert.deepEqual(await total.locator('option').allTextContents(), Array.from({ length: 10 }, (_, i) => String(i + 4)))
+    await total.selectOption(String(count + 1))
+    assert.equal(await p.locator('#names input').count(), count + 1)
+    assert.equal(await p.innerText('.master-field strong'), count + ' active players + 1 Game Master')
     await p.selectOption('[name=mode]', 'Typed')
     await p.selectOption('[name=final]', String(tablet))
     if (tablet) await p.selectOption('[name=imposters]', '2')
     await fits()
-    await p.fill('[name=setter]', ' player 1 ')
+    await p.fill('[name=p0]', ' player 2 ')
     await form(p, 'setup')
-    assert.match(await p.innerText('#error'), /Game Master/)
-    await p.fill('[name=setter]', master)
+    assert.match(await p.innerText('#error'), /different name/)
+    await p.fill('[name=p0]', master)
     await form(p, 'setup')
     await reveal(master)
     await fits()
@@ -349,14 +380,18 @@ async function runCustom(b, count) {
       await click(p, 'confirm')
     }
     assert.equal(spies.length, tablet ? 2 : 1)
-    for (let i = 0; i < count; i++) {
-      const name = await reveal()
-      if (spies.includes(name)) assert.ok(!(await text()).includes('Lantern'))
-      else if (!tablet) {
-        await form(p, 'clue', 'Paper lantern')
-        assert.match(await p.innerText('#error'), /secret word/)
+    for (const pass of [1, 2]) {
+      for (let i = 0; i < count; i++) {
+        const name = await reveal()
+        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass + ' of 2')
+        assert.equal(await p.locator('[data-do=vote]').count(), 0)
+        if (spies.includes(name)) assert.ok(!(await text()).includes('Lantern'))
+        else if (!tablet) {
+          await form(p, 'clue', 'Paper lantern')
+          assert.match(await p.innerText('#error'), /secret word/)
+        }
+        await form(p, 'clue', 'Clue ' + pass + ' ' + i)
       }
-      await form(p, 'clue', 'Clue ' + i)
     }
     assert.ok(!/Lantern|Glow|Quizmaster/.test(await text()))
     assert.equal(await p.locator('[name=who] option').count(), count)
@@ -378,16 +413,17 @@ async function runCustom(b, count) {
       await form(p, 'guess', 'LANTERN')
     }
     await phase(p, tablet ? 'Imposters win' : 'Ordinary players win')
-    assert.equal(await p.locator('tbody tr').count(), count)
-    assert.ok(!(await text()).includes(master))
+    assert.equal(await p.locator('tbody tr').count(), count + 1)
+    assert.ok((await text()).includes('Game Master this round · ' + master))
+    assert.ok((await text()).includes('Next Game Master · ' + names[0]))
     assert.ok((await text()).includes('Lantern'))
     await fits()
     await click(p, 'rematch')
-    await reveal(master)
+    await reveal(names[0])
     assert.equal(await wordField.inputValue(), '')
     assert.equal(await hintField.inputValue(), '')
     await enterWord('Glacier', 'Mountain')
-    await reveal(names[0])
+    await reveal(master)
     assert.ok(!/Lantern|Glow/.test(await text()))
     assert.match(await p.locator('.role strong').textContent(), /^(Glacier|Mountain)$/)
     assert.ok(

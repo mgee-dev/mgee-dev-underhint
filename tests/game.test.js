@@ -66,6 +66,8 @@ test('invalid settings, full rooms, duplicate names and host-only actions', () =
     { capacity: 13 },
     { imposters: 4 },
     { passes: 0 },
+    { passes: 1 },
+    { passes: 4 },
     { voting: 0 },
     { mode: 'Spoken', system: 'Simultaneous' },
   ])
@@ -130,6 +132,9 @@ test('simultaneous clues hidden until deadline, skip, private votes, tie', () =>
   tick(s, s.deadline)
   assert.equal(project(s, b).clues[0][0].text, 'Sample')
   assert.equal(s.clues[0][1].text, 'Skipped')
+  assert.equal(s.pass, 2)
+  tick(s, s.deadline)
+  assert.equal(s.phase, 'Discussion')
   tick(s, s.deadline)
   assert.throws(() => send(s, a, 'vote', a))
   send(s, a, 'vote', b)
@@ -144,6 +149,7 @@ test('simultaneous clues hidden until deadline, skip, private votes, tie', () =>
 test('multiple imposters, final guesses, no double count, scoring and rematch', () => {
   for (const outcome of ['steal', 'wrong', 'timeout', 'disabled', 'miss']) {
     const s = setup(5, { imposters: 2, system: 'Simultaneous', final: outcome !== 'disabled' })
+    tick(s, s.deadline)
     tick(s, s.deadline)
     tick(s, s.deadline)
     const caught = s.spies[0]
@@ -182,6 +188,8 @@ test('spoken and mixed clues, disconnection and unlimited deadline', () => {
     assert.ok(tick(s, 30100))
     presence(s, id, true, 30101)
     send(s, s.wait[0], 'clue', mode === 'Mixed' ? 'mixed' : null)
+    assert.equal(s.pass, 2)
+    for (const seat of s.order) send(s, seat, 'clue', mode === 'Mixed' ? 'another' : true)
     assert.equal(s.phase, 'Discussion')
   }
 })
@@ -204,4 +212,36 @@ test('online action payloads cannot replace a word-bank draw', () => {
   assert.equal(s.entry.category, 'Animals')
   assert.ok(words.some(w => w.id === s.entry.id && w.word === s.entry.word))
   assert.deepEqual(s.used, [s.entry.id])
+})
+
+test('every configured pass must finish before discussion or voting', () => {
+  assert.equal(defaults.passes, 2)
+  for (const system of ['Sequential', 'Simultaneous']) {
+    for (const passes of [2, 3]) {
+      const s = setup(5, { system, passes, imposters: 2, mode: 'Typed', clueTime: 0 })
+      const card = (id) => {
+        const { role, word, hint } = project(s, id)
+        return { role, word, hint }
+      }
+      const original = s.order.map(card)
+      for (const id of s.order) send(s, id, 'confirm')
+      const late = action(s, 'clue', 'Too late')
+      for (let pass = 1; pass <= passes; pass++) {
+        if (pass > 1) assert.throws(() => apply(s, s.order[0], late, 100), /moved on/)
+        assert.deepEqual(s.order.map(card), original)
+        for (const id of s.order) {
+          assert.equal(s.phase, 'Clues')
+          assert.equal(s.pass, pass)
+          assert.throws(() => send(s, 'host', 'end'))
+          assert.throws(() => send(s, 'host', 'chat', 'Early'))
+          assert.throws(() => send(s, 'host', 'vote', 'g1'))
+          send(s, id, 'clue', 'Example ' + pass)
+        }
+        assert.deepEqual(s.clues[pass - 1].map((c) => c.id), s.order)
+      }
+      assert.equal(s.phase, 'Discussion')
+      send(s, 'host', 'end')
+      assert.equal(s.phase, 'Voting')
+    }
+  }
 })
