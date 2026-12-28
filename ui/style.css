@@ -865,3 +865,6 @@ html.local-handoff,
   font-size: clamp(1.4rem, 5vw, 2rem);
   touch-action: manipulation;
 }
+
+/* Hide settings that do not apply to the chosen local word source. */
+.local-panel [hidden] { display: none; }
