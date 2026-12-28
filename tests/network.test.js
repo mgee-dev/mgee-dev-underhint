@@ -330,7 +330,7 @@ async function table(t) {
     if (phase !== 'Role') {
       play(id, 'confirm')
       play('host', 'confirm')
-      for (let i = 0; i < h.game.settings.passes; i++)
+      for (let i = 0; i < 2; i++)
         for (const seat of h.game.order) play(seat, 'clue', 'Fixture')
       play('host', 'end')
       play(other, 'vote', id)

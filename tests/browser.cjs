@@ -43,8 +43,7 @@ const form = async (p, id, text) => {
 }
 const phase = (p, title) => p.getByRole('heading', { name: title, exact: true }).first().waitFor()
 async function checkPasses(p) {
-  assert.equal(await p.inputValue('[name=passes]'), '2')
-  assert.deepEqual(await p.locator('[name=passes] option').allTextContents(), ['2', '3'])
+  assert.equal(await p.locator('[name=passes]').count(), 0)
 }
 async function departures(pages) {
   const [host, guest] = pages
@@ -163,7 +162,7 @@ async function run(b, n, legacy = false) {
       await h.addInitScript(() => {
         const key = 'underhint:' + location.pathname
         const data = JSON.parse(sessionStorage.getItem(key))
-        if (data?.host) {
+        if (data?.host && data.game.phase === 'Role') {
           data.game.settings.passes = 1
           sessionStorage.setItem(key, JSON.stringify(data))
         }
@@ -176,10 +175,21 @@ async function run(b, n, legacy = false) {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await Promise.all(pages.map(width))
     await Promise.all(pages.map((p) => click(p, 'confirm')))
-    for (const pass of [1, 2]) {
+    const extra = !real && n === 3 && !legacy
+    for (const pass of extra ? [1, 2, 3, 4] : [1, 2]) {
+      if (pass > 2) {
+        await Promise.all(pages.map((p) => phase(p, 'Discussion')))
+        assert.equal(await guests[0].locator('[data-do=another], [data-do=end]').count(), 0)
+        await click(h, 'another')
+        if (pass === 3) {
+          await guests[0].locator('.clue-progress').filter({ hasText: 'Clue Round 3' }).waitFor()
+          rooms.clear()
+          await Promise.all(pages.map((p) => p.reload()))
+        }
+      }
       await Promise.all(
         pages.map(async (p, i) => {
-          await p.locator('.clue-progress').filter({ hasText: 'Clue Round ' + pass + ' of 2' }).waitFor()
+          await p.locator('.clue-progress').filter({ hasText: 'Clue Round ' + pass }).waitFor()
           assert.equal(await p.locator('[data-do=end], #vote').count(), 0)
           await form(p, 'clue', 'Clue ' + pass + ' ' + i)
         }),
@@ -260,8 +270,7 @@ async function runLocal(b, final) {
     await p.goto(url)
     await p.getByRole('link', { name: /Pass & Play/ }).click()
     await checkPasses(p)
-    const passes = final ? 3 : 2
-    await p.selectOption('[name=passes]', String(passes))
+    const passes = final ? 4 : 2
     await p.selectOption('[name=count]', '3')
     await p.fill('[name=p0]', names[0])
     await p.selectOption('[name=mode]', 'Typed')
@@ -291,9 +300,10 @@ async function runLocal(b, final) {
     }
     assert.ok(spy && word)
     for (let pass = 1; pass <= passes; pass++) {
+      if (pass > 2) await click(p, 'another')
       for (let i = 0; i < 3; i++) {
         await reveal()
-        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass + ' of ' + passes)
+        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass)
         await form(p, 'clue', 'Sample clue ' + pass + ' ' + i)
       }
     }
@@ -431,7 +441,7 @@ async function runCustom(b, count) {
     for (const pass of [1, 2]) {
       for (let i = 0; i < count; i++) {
         const name = await reveal()
-        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass + ' of 2')
+        assert.equal(await p.innerText('.clue-progress'), 'Clue Round ' + pass)
         assert.equal(await p.locator('[data-do=vote]').count(), 0)
         if (spies.includes(name)) assert.ok(!(await text()).includes('Lantern'))
         else if (!tablet) {

@@ -124,6 +124,11 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
       check(s.phase === 'Discussion')
       send(id, 'chat', text)
     },
+    another() {
+      check(s.phase === 'Discussion')
+      send(s.localController, 'another')
+      shown = false
+    },
     vote() {
       check(s.phase === 'Discussion')
       send(s.localController, 'end')

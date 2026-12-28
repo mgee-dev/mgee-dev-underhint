@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { room, add, defaults, validate } from '../game/room.js'
-import { apply, action, project, tick } from '../game/engine.js'
+import { apply, action, project, tick, restoreRounds } from '../game/engine.js'
 import { words, normalize, draw, categories, matches } from '../game/words.js'
 import { assign, shuffle } from '../game/roles.js'
 import { presence, rate } from '../net/protocol.js'
@@ -67,7 +67,8 @@ test('invalid settings, full rooms, duplicate names and host-only actions', () =
     { imposters: 4 },
     { passes: 0 },
     { passes: 1 },
-    { passes: 4 },
+    { passes: 2 },
+    { passes: 3 },
     { voting: 0 },
     { mode: 'Spoken', system: 'Simultaneous' },
   ])
@@ -97,7 +98,7 @@ test('only authorised private fields are projected across hint modes', () => {
   }
 })
 test('turn order, aliases, private rejection, replay, multiple clue rounds and discussion', () => {
-  const s = setup(3, { passes: 3, mode: 'Typed' })
+  const s = setup(3, { mode: 'Typed' })
   for (const id of s.order) send(s, id, 'confirm')
   s.entry = words.find((w) => w.word === 'Rabbit')
   const [first, second] = s.order
@@ -116,7 +117,7 @@ test('turn order, aliases, private rejection, replay, multiple clue rounds and d
     }
     send(s, id, 'clue', 'Forest')
   }
-  assert.equal(s.clues.flat().length, 9)
+  assert.equal(s.clues.flat().length, 6)
   assert.throws(() => send(s, first, 'chat', 'a'.repeat(201)))
   send(s, first, 'chat', 'Hi')
   assert.equal(s.chat.length, 1)
@@ -214,11 +215,11 @@ test('online action payloads cannot replace a word-bank draw', () => {
   assert.deepEqual(s.used, [s.entry.id])
 })
 
-test('every configured pass must finish before discussion or voting', () => {
-  assert.equal(defaults.passes, 2)
+test('only the host can extend after two complete passes, with one transition per stage', () => {
+  assert.ok(!('passes' in defaults))
   for (const system of ['Sequential', 'Simultaneous']) {
-    for (const passes of [2, 3]) {
-      const s = setup(5, { system, passes, imposters: 2, mode: 'Typed', clueTime: 0 })
+    for (const passes of [2, 6]) {
+      const s = setup(5, { system, imposters: 2, mode: 'Typed', clueTime: 0 })
       const card = (id) => {
         const { role, word, hint } = project(s, id)
         return { role, word, hint }
@@ -227,11 +228,23 @@ test('every configured pass must finish before discussion or voting', () => {
       for (const id of s.order) send(s, id, 'confirm')
       const late = action(s, 'clue', 'Too late')
       for (let pass = 1; pass <= passes; pass++) {
+        if (pass > 2) {
+          assert.equal(s.phase, 'Discussion')
+          assert.throws(() => send(s, 'g1', 'another'))
+          const extra = action(s, 'another')
+          const conflict = action(s, 'end')
+          apply(s, 'host', extra, 100)
+          assert.equal(apply(s, 'host', extra, 100), false)
+          assert.throws(() => apply(s, 'host', conflict, 100))
+        }
         if (pass > 1) assert.throws(() => apply(s, s.order[0], late, 100), /moved on/)
         assert.deepEqual(s.order.map(card), original)
         for (const id of s.order) {
           assert.equal(s.phase, 'Clues')
           assert.equal(s.pass, pass)
+          assert.throws(() => send(s, 'host', 'another'))
+          if (system === 'Simultaneous')
+            assert.ok(project(s, id).clues.at(-1).every(c => c.text === undefined))
           assert.throws(() => send(s, 'host', 'end'))
           assert.throws(() => send(s, 'host', 'chat', 'Early'))
           assert.throws(() => send(s, 'host', 'vote', 'g1'))
@@ -244,4 +257,58 @@ test('every configured pass must finish before discussion or voting', () => {
       assert.equal(s.phase, 'Voting')
     }
   }
+})
+
+test('legacy saves retain cards and clues, and unfinished discussion resumes pass two', () => {
+  const s = setup(3, { system: 'Simultaneous' })
+  tick(s, s.deadline)
+  for (const id of s.order) send(s, id, 'clue', 'First')
+  // Model the old host snapshot after just one pass.
+  s.settings.passes = 1
+  s.phase = 'Discussion'
+  s.clues.pop()
+  s.pass = 1
+  const before = structuredClone(s)
+  restoreRounds(s, 500)
+  assert.equal(s.phase, 'Clues')
+  assert.equal(s.pass, 2)
+  assert.equal(s.deadline, 30500)
+  assert.deepEqual(s.entry, before.entry)
+  assert.deepEqual(s.spies, before.spies)
+  assert.deepEqual(s.clues[0], before.clues[0])
+  assert.throws(() => apply(s, 'host', action(before, 'end'), 501))
+  send(s, s.order[0], 'clue', 'Second')
+  s.settings.passes = 3
+  const stage = s.stage
+  restoreRounds(s)
+  assert.equal(s.stage, stage)
+  assert.equal(s.wait.length, 2)
+  assert.ok(!('passes' in s.settings))
+  tick(s, s.deadline)
+  const late = action(s, 'another')
+  assert.throws(() => apply(s, 'host', late, s.deadline))
+  assert.equal(s.phase, 'Voting')
+})
+
+test('large boards retain every pass and leave space for votes and results', () => {
+  const s = setup(12, { capacity: 12, system: 'Simultaneous', final: false })
+  tick(s, s.deadline)
+  const finish = () => {
+    for (const id of s.order) send(s, id, 'clue', 'Example' + '界'.repeat(41))
+  }
+  finish()
+  finish()
+  while (project(s, 'host').canExtend) {
+    assert.ok(s.pass < 100)
+    send(s, 'host', 'another')
+    finish()
+  }
+  assert.ok(s.pass > 3)
+  assert.throws(() => send(s, 'host', 'another'), /board is full/)
+  for (let i = 0; i < 40; i++) send(s, 'host', 'chat', '界'.repeat(200))
+  voteFor(s, s.spies[0])
+  const view = project(s, 'host')
+  assert.equal(view.phase, 'Results')
+  assert.equal(view.clues.flat().length, s.pass * 12)
+  assert.ok(Buffer.byteLength(JSON.stringify(view)) < 60 * 1024)
 })

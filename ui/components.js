@@ -43,7 +43,6 @@ const labels = {
   hint: 'Imposter hint',
   mode: 'Communication',
   system: 'Clue order',
-  passes: 'Clue rounds',
   clueTime: 'Clue timer',
   discussion: 'Discussion',
   voting: 'Voting timer',
@@ -68,6 +67,6 @@ export const readConfig = (form) =>
 export const help = `<ol>
 <li><b>Gather 3–12 players</b><p>Create a room and share its code privately. Everyone joins with a nickname and marks ready.</p></li>
 <li><b>Check your role</b><p>Ordinary players share a secret word. Imposters get a hint or nothing at all. Blend in without giving the word away.</p></li>
-<li><b>Give clues</b><p>Complete two or three clue rounds with the same word and roles. For Penguin, try “Tuxedo”. Take turns or submit together. Type your clue, or confirm you spoke aloud when allowed. No microphone needed.</p></li>
+<li><b>Give clues</b><p>Give two rounds of clues. During discussion the host can add another round or start voting. The word and roles stay the same. For Penguin, try “Tuxedo”. Take turns or submit together. Type your clue, or confirm you spoke aloud when allowed. No microphone needed.</p></li>
 <li><b>Discuss and vote</b><p>Compare clues in chat or in person. Vote privately for one other player. A unique top vote for any imposter catches their team. Ties, no votes and false accusations favor imposters.</p></li>
 <li><b>One last chance</b><p>If enabled, the caught imposter has 30 seconds to guess correctly and steal the win. Otherwise ordinary players win. Each winning teammate earns one win. Correct votes then steals break ranking ties.</p></li></ol>`

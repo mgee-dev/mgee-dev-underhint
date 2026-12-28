@@ -20,12 +20,12 @@ test('any participant can start by draw or by selection, including the last seat
 
 for (const [size, imposters, passes, system, chosen] of [
   [4, 1, 2, 'Sequential', 3],
-  [6, 2, 3, 'Sequential', 2],
+  [6, 2, 5, 'Sequential', 2],
   [13, 5, 2, 'Simultaneous'],
 ]) {
   test(size + ' participants rotate once each, keep scores and wrap around', () => {
     const names = Array.from({ length: size }, (_, i) => 'Guest ' + i)
-    const game = localGame(names, { mode: 'Typed', system, imposters, passes }, 'Custom', chosen)
+    const game = localGame(names, { mode: 'Typed', system, imposters }, 'Custom', chosen)
     const first = chosen ?? names.indexOf(game.view().name)
     const ids = new Map()
     const totals = new Map(
@@ -78,6 +78,10 @@ for (const [size, imposters, passes, system, chosen] of [
       assert.equal(spies.length, imposters)
       assert.equal(ordinary.length, active.length - imposters)
       for (let pass = 1; pass <= passes; pass++) {
+        if (pass > 2) {
+          game.another()
+          assert.throws(() => game.another())
+        }
         const seen = new Set()
         for (let i = 0; i < active.length; i++) {
           const v = reveal('Clues')
