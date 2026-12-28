@@ -38,7 +38,7 @@ function lobby(v, host, code) {
     ['Imposters', s.imposters],
     ['Hint', s.hint],
     ['Mode', s.mode],
-    ['Clues', s.system + ' × ' + s.passes],
+    ['Clues', s.system + ' · 2 minimum'],
     ['Clue timer', s.clueTime ? s.clueTime + 's' : 'Unlimited'],
     ['Discussion', s.discussion ? s.discussion + 's' : 'Unlimited'],
     ['Voting', s.voting + 's'],
@@ -88,7 +88,7 @@ function controls(v, host) {
   switch (v.phase) {
     case 'Clues':
       return `<h3>${seq ? (mine ? 'Your turn' : person(v, v.wait[0]) + ' has the floor') : 'Everyone gives a clue'}</h3>
-        <p class="clue-progress">Clue Round ${v.pass} of ${s.passes} · ${seq ? 'Sequential' : 'Revealed together'}</p>
+        <p class="clue-progress">Clue Round ${v.pass} · ${seq ? 'Sequential' : 'Revealed together'}</p>
         ${
           mine
             ? `${s.mode !== 'Spoken' ? `<form id="clue">${field('text', 'Your clue', 48, 'Type a subtle clue…')}${submit('Submit clue', 'send')}</form>` : ''}
@@ -99,10 +99,10 @@ function controls(v, host) {
               : '<p>Watch the board for your turn.</p>'
         }`
     case 'Discussion':
-      return `<h3>Who seems suspicious?</h3><p>Compare clues before the vote.</p>
+      return `<h3>Who seems suspicious?</h3><p>Clue Round ${v.pass} complete. Compare clues before the vote.</p>
       <div class="log" role="log">${v.chat.map((c) => `<p><b>${person(v, c.id)}</b> ${esc(c.text)}</p>`).join('') || '<small>Start the discussion…</small>'}</div>
       <form id="chat"><input aria-label="Message" required name="text" autocomplete="off" placeholder="Write a message…" maxlength="200"><button aria-label="Send message" class="primary">${icon('send')}</button></form>
-      ${host ? btn('end', 'Start voting') : ''}`
+      ${host ? (v.canExtend ? btn('another', 'Another clue round') : '<p>The clue board is full.</p>') + btn('end', 'Start voting', 'lock', 'primary') : '<small>Waiting for the host or the discussion timer.</small>'}`
     case 'Voting':
       return `<h3>Vote for an imposter</h3><p>${v.order.length - v.wait.length} of ${v.order.length} votes locked</p>${
         mine

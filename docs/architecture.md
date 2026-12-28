@@ -4,11 +4,17 @@
 
 Native ES modules run in each browser. The host is the sole authority. game/room.js validates seats and settings. game/engine.js applies actions, evaluates host-clock deadlines and builds an allowlisted view. The role, clue, word and scoring modules own their respective rules. ui/main.js converts local events to commands. ui/screens.js renders the same projected shape on both sides. Browser preferences use local storage. Recovery uses session storage scoped by site path.
 
-The state machine runs Lobby → Role → Clues → Discussion → Voting → optional Final guess → Results → Lobby. A revision increases with mutations. A stage counter changes at phase boundaries, settings changes and each new clue turn or pass. Concurrent votes, ready checks and submissions may share a prior revision within one stage. A future revision, wrong stage, invalid seat, wrong role, invalid command, out-of-turn action or duplicate vote cannot commit. Each action has a UUID. The host keeps the most recent 128 accepted IDs per seat and validates phase rules independently. The synchronous transition to Results scores once.
+The state machine runs Lobby → Role → Clues → Discussion (repeat Clues → Discussion on request) → Voting → optional Final guess → Results → Lobby. A revision increases with mutations. A stage counter changes at phase boundaries, settings changes and each new clue turn or pass. Concurrent votes, ready checks and submissions may share a prior revision within one stage. A future revision, wrong stage, invalid seat, wrong role, invalid command, out-of-turn action or duplicate vote cannot commit. Each action has a UUID. The host keeps the most recent 128 accepted IDs per seat and validates phase rules independently. The synchronous transition to Results scores once.
 
 ## Clue passes
 
-Both modes use the same engine. Room validation accepts two passes (default) or three. Starting a game draws one set of roles, word, hint and turn order. Each pass resets the remaining seats and starts a new stage. A clue, spoken confirmation, skip or timeout resolves one seat. Only the current simultaneous pass stays hidden. The engine checks pass completion before entering Discussion, the only phase that allows opening a vote. A restored online host upgrades legacy one-pass settings to two without discarding the current stage, submissions or outstanding actions. Games already past Clues keep their phase.
+Both modes start two mandatory passes automatically. After each completed pass from the second onward the engine enters Discussion. Only the host or local controller can send `another` or `end`. Each transition advances the stage, so duplicate or competing commands cannot advance twice. The engine resolves expired deadlines first. A timed discussion opens voting on expiry.
+
+An extra pass appends an empty board section and restores the original order with fresh deadlines. The game number, roles, word, hint, chat, roster and scores stay intact. Simultaneous play hides only the current pass until it closes. Reconnecting seats receive the same filtered board and stage.
+
+The engine reserves 360 bytes per active seat for a complete additional pass, including JSON escaping and seat IDs. It budgets 24 KiB of serialized clues online and 256 KiB locally. Chat keeps up to 40 messages within 27 KiB, leaving space in the 64 KiB online frame for player data, results and transport metadata. When the next pass cannot fit, the board stays intact and voting remains available.
+
+Restored hosts drop obsolete pass settings without changing in-flight stages, cards or submissions. A legacy discussion after just one pass resumes with pass two. An existing third pass finishes normally. Voting and results already in progress continue. Refresh older clients to load the new controls and progress labels.
 
 ## Pass & Play
 

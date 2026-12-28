@@ -1,3 +1,4 @@
+import { restoreRounds } from '../game/engine.js'
 import { version } from './wire.js'
 const key = 'underhint:' + location.pathname
 export const clear = () => sessionStorage.removeItem(key)
@@ -7,11 +8,7 @@ export function save(data) {
 export function restore() {
   const data = JSON.parse(sessionStorage.getItem(key) || 'null')
   if (data && data.version === version && Date.now() < data.expires) {
-    // Upgrade pre-update host settings without invalidating in-flight frames.
-    if (data.host && data.game?.settings?.passes === 1) {
-      data.game.settings.passes = 2
-      data.game.rev++
-    }
+    if (data.host && data.game?.settings) restoreRounds(data.game)
     return data
   }
   if (data) clear()

@@ -32,15 +32,27 @@ function start(s, now, localEntry) {
   s.accused = null
   phase(s, 'Role', 30, now, [...ids])
 }
+// Reserve space for a full pass including JSON escaping. Online snapshots
+// also carry chat, players, private cards, results and the wire envelope.
+const bytes = (value) => new TextEncoder().encode(JSON.stringify(value)).length
+function canExtend(s) {
+  const budget = s.localController ? 256 * 1024 : 24 * 1024
+  return bytes(s.clues) + 360 * s.order.length <= budget
+}
+export function restoreRounds(s, now = Date.now()) {
+  if (!Object.hasOwn(s.settings, 'passes')) return
+  delete s.settings.passes
+  if (s.phase === 'Discussion' && s.pass === 1) beginPass(s, now)
+  s.rev++
+}
 function nextPass(s, now) {
-  if (s.pass === s.settings.passes) {
-    check(
-      s.pass >= 2 &&
-        s.clues.length === s.pass &&
-        s.clues.every((pass) => pass.length === s.order.length),
-    )
+  if (s.pass >= 2) {
+    check(s.clues.length === s.pass && s.clues.every((pass) => pass.length === s.order.length))
     return phase(s, 'Discussion', s.settings.discussion, now)
   }
+  beginPass(s, now)
+}
+function beginPass(s, now) {
   s.pass++
   s.clues.push([])
   s.remaining = [...s.order]
@@ -65,6 +77,7 @@ function count(s, now) {
   else finish(s, now)
 }
 function vote(s, now) {
+  check(s.pass >= 2)
   phase(s, 'Voting', s.settings.voting, now, [...s.order])
 }
 export function tick(s, now = Date.now()) {
@@ -138,7 +151,12 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
       break
     case 'Discussion/chat':
       s.chat.push({ id, text: clean(v, 200) })
-      if (s.chat.length > 40) s.chat.shift()
+      while (s.chat.length > 40 || bytes(s.chat) > 27 * 1024) s.chat.shift()
+      break
+    case 'Discussion/another':
+      check(host)
+      check(canExtend(s), 'The clue board is full. Start voting.')
+      beginPass(s, now)
       break
     case 'Discussion/end':
       check(host)
@@ -204,6 +222,7 @@ export function project(s, id) {
   view.wait = [...s.wait]
   view.order = s.order
   view.pass = s.pass
+  if (phase === 'Discussion') view.canExtend = canExtend(s)
   view.clues = shareClues(s)
   view.chat = s.chat
   if (phase === 'Results') {

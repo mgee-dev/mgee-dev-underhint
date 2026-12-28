@@ -13,7 +13,7 @@
 | [net/crypto.js](../net/crypto.js) |  |
 | [net/pipe.js](../net/pipe.js) |  |
 | [net/protocol.js](../net/protocol.js) | game/room.js |
-| [net/recovery.js](../net/recovery.js) | net/wire.js |
+| [net/recovery.js](../net/recovery.js) | game/engine.js, net/wire.js |
 | [net/session.js](../net/session.js) | game/engine.js, game/room.js, net/crypto.js, net/pipe.js, net/wire.js, net/protocol.js |
 | [net/wire.js](../net/wire.js) | net/pipe.js |
 | [tests/game.test.js](../tests/game.test.js) | game/room.js, game/engine.js, game/words.js, game/roles.js, net/protocol.js, game/scoring.js |

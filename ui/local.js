@@ -1,5 +1,5 @@
 import { localGame } from '../game/local.js'
-import { options, defaults } from '../game/room.js'
+import { options } from '../game/room.js'
 import { esc, button as btn, submit, field, icon } from './components.js'
 import { role, scores } from './screens.js'
 import { load, applyPrefs } from './settings.js'
@@ -112,10 +112,9 @@ function setup() {
         ${select('imposters', 'Imposters', options.imposters, 1)}
         ${select('mode', 'Communication', options.mode, 'Mixed')}
         ${select('system', 'Clue order', options.system, 'Sequential')}
-        ${select('passes', 'Clue rounds', options.passes, defaults.passes)}
         ${select('final', 'Final guess', options.final, true)}
       </div>
-      <small>Local rounds have no timers. Simultaneous clues must be typed.</small>
+      <small>Give at least two rounds of clues. Local rounds have no timers. Simultaneous clues must be typed.</small>
       ${submit('Start game', 'check')}
     </form>`)
   wordSource()
@@ -189,8 +188,6 @@ function render() {
         name(v, v.id) +
         '</h2><p class="clue-progress">Clue Round ' +
         v.pass +
-        ' of ' +
-        v.settings.passes +
         '</p>' +
         role(v)
       if (v.settings.mode !== 'Spoken')
@@ -206,7 +203,9 @@ function render() {
     case 'Discussion':
       html =
         heading +
-        '<h2>Discuss the clues</h2><p>Talk together or write a shared message. When everyone is ready, start private voting.</p>' +
+        '<h2>Discuss the clues</h2><p>Clue Round ' +
+        v.pass +
+        ' complete. Discuss the clues together or write a shared message.</p>' +
         '<div class="log" role="log">' +
         (v.chat.map((c) => '<p><b>' + name(v, c.id) + '</b> ' + esc(c.text) + '</p>').join('') ||
           '<small>No messages yet.</small>') +
@@ -219,7 +218,8 @@ function render() {
         field('text', 'Message', 200) +
         submit('Add message', 'send') +
         '</form>' +
-        btn('vote', 'Start private voting', 'lock', 'primary')
+        (v.canExtend ? btn('another', 'Another clue round') : '<p>The clue board is full.</p>') +
+        btn('vote', 'Start voting', 'lock', 'primary')
       break
     case 'Voting':
       html =
@@ -319,7 +319,6 @@ main.addEventListener('submit', (e) => {
           hint: f.get('hint') ?? 'Related word',
           mode: f.get('mode'),
           system: f.get('system'),
-          passes: Number(f.get('passes')),
           final: f.get('final') === 'true',
         },
         f.get('source'),
@@ -354,6 +353,9 @@ main.addEventListener('click', (e) => {
       case 'skip':
       case 'pass':
         game.advance(null)
+        break
+      case 'another':
+        game.another()
         break
       case 'vote':
         game.vote()

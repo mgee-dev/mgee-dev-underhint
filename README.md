@@ -7,7 +7,7 @@ A private-room social deduction game for 3–12 players. Give clues, compare not
 1. Choose **Create room**, enter a nickname and optionally change the rules. Use **Copy room code** to share the 12-character code privately. It appears in three groups of four, like `XXXX XXXX XXXX`. Keep the host tab active.
 2. Friends select **Join room**, enter or paste the code and ready up. Lowercase letters, spaces and hyphens are accepted. The host starts when everyone is ready. Changing room settings clears guest readiness.
 3. Read your private card. Ordinary players share a secret word. Imposters receive a related hint, the category, or no hint. Tap the eye to check your card again.
-4. Give a subtle clue in each of **two clue rounds** (or three if selected). For *Penguin*, try *Tuxedo*. The word, hint and roles stay the same. Discussion and private voting open only after the last clue round.
+4. Give a subtle clue in each of **two mandatory clue rounds**. For *Penguin*, try *Tuxedo*. The word, hint and roles stay the same. In discussion the host chooses **Another clue round** or **Start voting**. Each extra round returns to discussion and keeps the earlier clues. A discussion timer opens voting when it expires.
 5. See the reveal, check the trophy for session scores and choose **Play again** to return to the lobby.
 
 See [rules and scoring](docs/rules.md), [architecture and protocol](docs/architecture.md), [security limits](docs/security.md) and the [module map](docs/map.md).
@@ -16,7 +16,7 @@ See [rules and scoring](docs/rules.md), [architecture and protocol](docs/archite
 
 ## Pass & Play (one device)
 
-Choose **Pass & Play — one device** on the home screen. Choose the word source and enter everyone’s name. Pass the phone or tablet to the person named on the black screen. Only that player should tap their name to reveal their turn. **Hide my screen** or switching away from a private turn restores the black screen. Give clues in two or three passes, discuss as a group or type shared messages, then vote privately. Results and session scores appear together. The next round keeps the same players.
+Choose **Pass & Play — one device** on the home screen. Choose the word source and enter everyone’s name. Pass the phone or tablet to the person named on the black screen. Only that player should tap their name to reveal their turn. **Hide my screen** or switching away from a private turn restores the black screen. After two clue rounds the group can add another round or start voting from the shared discussion screen. Private handoffs continue for every extra clue. The Game Master stays the same until results. Results and session scores appear together. The next round keeps the same players.
 
 **Word Source** defaults to **Random** for 3–12 players. It uses the 1,040-entry word bank and your category and hint settings.
 
