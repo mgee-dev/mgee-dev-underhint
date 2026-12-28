@@ -10,7 +10,7 @@ function phase(s, name, seconds, now, wait = []) {
   s.deadline = seconds ? now + seconds * 1000 : 0
   s.wait = wait
 }
-function start(s, now) {
+function start(s, now, localEntry) {
   const ids = s.players.map((p) => p.id)
   check(
     ids.length >= 3 && s.settings.imposters * 2 < ids.length,
@@ -21,7 +21,7 @@ function start(s, now) {
     'Everyone must be online and ready.',
   )
   s.round++
-  s.entry = draw(s.settings.category, s.used)
+  s.entry = localEntry ?? draw(s.settings.category, s.used)
   s.spies = assign(ids, s.settings.imposters, s.previous)
   s.previous = s.spies
   s.order = shuffle(ids)
@@ -81,7 +81,8 @@ export function tick(s, now = Date.now()) {
 export function action(view, type, value) {
   return { id: crypto.randomUUID(), stage: view.stage, rev: view.rev, type, value }
 }
-export function apply(s, id, a, now = Date.now()) {
+// The optional entry is supplied only by the in-process local controller, never by a network action.
+export function apply(s, id, a, now = Date.now(), localEntry) {
   tick(s, now)
   const p = s.players.find((p) => p.id === id)
   check(
@@ -118,7 +119,7 @@ export function apply(s, id, a, now = Date.now()) {
       break
     case 'Lobby/start':
       check(host)
-      start(s, now)
+      start(s, now, localEntry)
       break
     case 'Role/confirm':
       check(s.wait.includes(id))
