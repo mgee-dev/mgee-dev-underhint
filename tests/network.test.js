@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { channel, pair, exchange, code, token, parseCode, validCode } from '../net/crypto.js'
 import { wire, initial, version } from '../net/wire.js'
-import { pause } from '../net/pipe.js'
+import { pause, endpoint } from '../net/pipe.js'
 import { hostRoom, joinRoom, session } from '../net/session.js'
 import { validView } from '../net/protocol.js'
 
@@ -537,4 +537,19 @@ test('one-way loss cannot extend an unresolved action forever', async (t) => {
   advance(600000)
   await until(() => exits[1])
   assert.match(exits[1], /could not be confirmed/)
+})
+
+test('incompatible client gets an explicit rejection before seat allocation', async (t) => {
+  const {io,h}=await table(t)
+  const key=await channel(h.code)
+  const life=new AbortController()
+  t.after(()=>life.abort())
+  const request=endpoint(io,key,life.signal)
+  const nonce=token()
+  const [reply]=await Promise.all([
+    request('join-'+nonce,null,2000),
+    request('join',{v:1,nonce,name:'Older'},2000),
+  ])
+  assert.match(reply.error,/Different versions/)
+  assert.equal(h.game.players.length,3)
 })

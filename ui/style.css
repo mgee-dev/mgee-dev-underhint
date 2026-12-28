@@ -888,3 +888,20 @@ html.local-handoff,
 #custom-word + button {
   margin-top: 0;
 }
+
+/* Mode details and in-match status */
+[hidden] { display: none !important; }
+.mode-picker, .mode-info, .out-list { min-width: 0; text-align: left; }
+.mode-info, .out-list {
+  margin: 12px 0;
+  border-left: 2px solid var(--gold);
+  padding: 2px 0 2px 14px;
+  font-size: .94em;
+  line-height: 1.5;
+}
+.mode-info small, .out-list small { color: var(--gold); }
+.mode-info p { margin: 5px 0; }
+.mode-info b { margin-right: .4em; }
+.role.question strong { font-size: clamp(1.15rem, 3vw, 1.65rem); line-height: 1.32; }
+.mode-picker select { font-weight: 600; }
+.controls button + button, .local-panel button + button { margin-top: 10px; }

@@ -1,3 +1,4 @@
+import { modes } from '../game/modes.js'
 import { options } from '../game/room.js'
 export const esc = (x) =>
   String(x ?? '')
@@ -37,6 +38,7 @@ export const field = (name, label, max, placeholder = '', value = '') =>
   `<label>${label}<input name="${name}" required maxlength="${max}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(value)}"></label>`
 export const pretty = (code) => code.match(/.{4}/g).join(' ')
 const labels = {
+  undercover: 'Undercover players',
   capacity: 'Room capacity',
   imposters: 'Imposters',
   category: 'Category',
@@ -50,23 +52,29 @@ const labels = {
 }
 export const config = (s) =>
   `<div class="grid">${Object.entries(options)
+    .filter(([key]) => key !== 'variant')
     .map(
       ([key, values]) =>
         `<label>${labels[key]}<select name="${key}">${values.map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v}</option>`).join('')}</select></label>`,
     )
-    .join(
-      '',
-    )}</div><small>Imposters must be a minority at start. Simultaneous clues are written, even in mixed mode.</small>`
-export const readConfig = (form) =>
-  Object.fromEntries(
+    .join('')}</div><small class="flow-note"></small>`
+export const readConfig = (form) => ({
+  ...Object.fromEntries(
     Object.entries(options).map(([key, values]) => [
       key,
       values.find((x) => String(x) === form.get(key)),
     ]),
-  )
+  ),
+  ...modes[form.get('variant')].fixed,
+})
 export const help = `<ol>
 <li><b>Gather 3–12 players</b><p>Create a room and share its code privately. Everyone joins with a nickname and marks ready.</p></li>
-<li><b>Check your role</b><p>Ordinary players share a secret word. Imposters get a hint or nothing at all. Blend in without giving the word away.</p></li>
+</ol><h3>Choose a mode</h3>
+${Object.entries(modes)
+  .map(([k, m]) => `<p><b>${k}</b> · ${m.description} ${m.win}</p>`)
+  .join(
+    '',
+  )}<p>Elimination ties get one runoff. A repeated tie is settled by a random draw.</p><h3>Classic</h3><ol><li><b>Check your role</b><p>Ordinary players share a secret word. Imposters get a hint or nothing at all. Blend in without giving the word away.</p></li>
 <li><b>Give clues</b><p>Give two rounds of clues. During discussion the host can add another round or start voting. The word and roles stay the same. For Penguin, try “Tuxedo”. Take turns or submit together. Type your clue, or confirm you spoke aloud when allowed. No microphone needed.</p></li>
 <li><b>Discuss and vote</b><p>Compare clues in chat or in person. Vote privately for one other player. A unique top vote for any imposter catches their team. Ties, no votes and false accusations favor imposters.</p></li>
 <li><b>One last chance</b><p>If enabled, the caught imposter has 30 seconds to guess correctly and steal the win. Otherwise ordinary players win. Each winning teammate earns one win. Correct votes then steals break ranking ties.</p></li></ol>`

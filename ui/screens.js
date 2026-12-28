@@ -1,3 +1,5 @@
+import { summary, discussion, history, majority, ballotTitle, reveal } from './mode.js'
+import { minimum, rules } from '../game/modes.js'
 import { esc, icon, button as btn, symbol, submit, pretty, field } from './components.js'
 import { ranking } from '../game/scoring.js'
 
@@ -25,7 +27,8 @@ ${host && i ? symbol('kick-' + p.id, 'Remove ' + p.name, 'close') : ''}</div>`,
 function lobby(v, host, code) {
   const me = v.players.find((p) => p.id === v.id),
     s = v.settings
-  const needed = Math.max(3, s.imposters * 2 + 1) - v.players.length
+  const needed = minimum(s) - v.players.length
+  const m = rules(v)
   const ready = v.players.every((p) => p.ready && p.online)
   return `<div class="split"><section class="panel">
   <h3>${icon('users')}Players <small>${v.players.length} / ${s.capacity}</small></h3>${roster(v, host)}
@@ -33,44 +36,67 @@ function lobby(v, host, code) {
   <aside><section class="panel"><h3>Room code ${symbol('copy', 'Copy room code', 'copy')}</h3>
   <div class="code">${pretty(code)}</div><small>Share this code privately with your group.</small></section>
   <section class="panel"><h3>Room settings ${host ? symbol('rules', 'Change settings', 'gear') : ''}</h3>
-  <dl>${[
-    ['Category', s.category],
-    ['Imposters', s.imposters],
-    ['Hint', s.hint],
-    ['Mode', s.mode],
-    ['Clues', s.system + ' · 2 minimum'],
-    ['Clue timer', s.clueTime ? s.clueTime + 's' : 'Unlimited'],
+  <h4>${esc(s.variant)}</h4><div class="mode-info">${summary(m)}</div><dl>${[
+    m.pool === 'bank' && ['Category', s.category],
+    [
+      m.pool === 'pairs' ? 'Undercover' : m.team === 'Insider' ? 'Insider' : 'Imposters',
+      s.imposters,
+    ],
+    m.pool === 'trios' && ['Undercover', s.undercover],
+    !m.fixed.hint && ['Hint', s.hint],
+    ['Communication', s.mode],
+    ['Format', m.passes === 1 ? 'One private answer' : s.system + ' · 2 minimum'],
+    [m.passes === 1 ? 'Answer timer' : 'Clue timer', s.clueTime ? s.clueTime + 's' : 'Unlimited'],
     ['Discussion', s.discussion ? s.discussion + 's' : 'Unlimited'],
     ['Voting', s.voting + 's'],
-    ['Final guess', s.final ? 'On' : 'Off'],
+    m.guess && ['Final guess', s.final ? 'On' : 'Off'],
   ]
+    .filter(Boolean)
     .map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`)
     .join('')}</dl></section></aside></div>`
 }
 
 export function role(v) {
-  const spy = v.role === 'Imposter'
-  return `<article class="role ${spy ? 'red' : ''}"><img src="./assets/mark.svg" width="72" alt=""><h2>${v.role}</h2>
-    <small>${spy ? (v.hint ? v.settings.hint : 'No hint this round') : 'Your secret word'}</small>
-    <strong>${esc(v.word || v.hint)}</strong>
-    <p>${spy ? 'Blend in and work out the secret word.' : 'Give a subtle clue. Keep the word a secret.'}</p></article>`
+  const odd = v.role === 'Your question',
+    spy = v.role === 'Imposter',
+    insider = v.role === 'Insider'
+  const label = odd
+    ? 'Answer privately'
+    : v.word
+      ? 'Your secret word'
+      : v.hint
+        ? esc(v.settings.hint)
+        : 'No hint this round'
+  const prompt = odd
+    ? 'Give a short answer. Keep your question private.'
+    : insider
+      ? 'Blend in with players who only have a hint.'
+      : v.role === 'Group'
+        ? 'One Insider knows the word. Find them.'
+        : spy
+          ? 'Blend in without giving yourself away.'
+          : 'Give a subtle clue. Keep your word private.'
+  return `<article class="role ${spy || insider ? 'red' : ''} ${odd ? 'question' : ''}"><img src="./assets/mark.svg" width="72" alt=""><h2>${esc(v.role)}</h2>
+    <small>${label}</small><strong>${esc(v.word || v.hint)}</strong><p>${prompt}</p></article>`
 }
 export function scores(v) {
-  return `<p>Ranked by wins, then correct votes and steals.</p><div class="scroll"><table><thead><tr><th>Player</th><th>Wins</th><th>Played</th><th>Ordinary</th><th>Imposter</th><th>Correct votes</th><th>Steals</th></tr></thead><tbody>${ranking(
+  return `<p>${esc(v.settings.variant)} standings · Wins, then correct votes${rules(v).guess ? ' and steals' : ''}. Each mode has separate totals.</p><div class="scroll"><table><thead><tr><th>Player</th><th>Wins</th><th>Played</th><th>${rules(v).team === 'Insider' ? 'Group' : 'Ordinary'}</th><th>${rules(v).team}</th><th>Correct votes</th>${rules(v).guess ? '<th>Steals</th>' : ''}</tr></thead><tbody>${ranking(
     v.players,
   )
     .map(
       (p, i) =>
-        `<tr><td>${i + 1}. ${person(v, p.id)}</td><td>${p.wins}</td><td>${p.rounds}</td><td>${p.ordinary}</td><td>${p.imposter}</td><td>${p.correct}</td><td>${p.steals}</td></tr>`,
+        `<tr><td>${i + 1}. ${person(v, p.id)}</td><td>${p.wins}</td><td>${p.rounds}</td><td>${p.ordinary}</td><td>${p.imposter}</td><td>${p.correct}</td>${rules(v).guess ? '<td>' + p.steals + '</td>' : ''}</tr>`,
     )
     .join('')}</tbody></table></div>`
 }
 function notebook(v) {
+  const odd = rules(v).passes === 1
   const current = v.phase === 'Clues'
-  return `<aside class="panel"><h3>Clue board</h3>${v.clues
+  return `<aside class="panel"><h3>${odd ? 'Answers' : 'Clue board'}</h3>${v.clues
     .map(
       (pass, i) =>
-        `<h4>Round of clues · ${i + 1}</h4>${v.order
+        `${odd ? '' : '<h4>Round of clues · ' + (i + 1) + '</h4>'}${v.order
+          .filter((id) => pass.some((c) => c.id === id) || v.active.includes(id))
           .map((id) => {
             const c = pass.find((x) => x.id === id)
             const active = current && i === v.pass - 1 && v.wait.includes(id)
@@ -81,12 +107,29 @@ function notebook(v) {
     .join('')}</aside>`
 }
 const waiting = (text) => `<p class="notice">${icon('check')}${text}</p>`
+function chatLog(v) {
+  return `<div class="log" role="log">${v.chat.map((c) => `<p><b>${person(v, c.id)}</b> ${esc(c.text)}</p>`).join('') || '<small>Start the discussion…</small>'}</div>`
+}
 function controls(v, host) {
   const s = v.settings,
     mine = v.wait.includes(v.id),
     seq = s.system === 'Sequential'
+  const odd = rules(v).passes === 1
+  if (!v.active.includes(v.id))
+    return (
+      '<h3>Spectating</h3><p>You were eliminated. Follow the remaining players here.</p>' +
+      (v.phase === 'Discussion' ? chatLog(v) : '')
+    )
   switch (v.phase) {
     case 'Clues':
+      if (odd)
+        return mine
+          ? role(v) +
+              '<form id="clue">' +
+              field('text', 'Your answer', 80) +
+              submit('Lock answer', 'lock') +
+              '</form>'
+          : waiting('Answer locked · Waiting for the group')
       return `<h3>${seq ? (mine ? 'Your turn' : person(v, v.wait[0]) + ' has the floor') : 'Everyone gives a clue'}</h3>
         <p class="clue-progress">Clue Round ${v.pass} · ${seq ? 'Sequential' : 'Revealed together'}</p>
         ${
@@ -99,15 +142,15 @@ function controls(v, host) {
               : '<p>Watch the board for your turn.</p>'
         }`
     case 'Discussion':
-      return `<h3>Who seems suspicious?</h3><p>Clue Round ${v.pass} complete. Compare clues before the vote.</p>
-      <div class="log" role="log">${v.chat.map((c) => `<p><b>${person(v, c.id)}</b> ${esc(c.text)}</p>`).join('') || '<small>Start the discussion…</small>'}</div>
+      return `<h3>Who seems suspicious?</h3>${odd ? majority(v) : '<p>Clue Round ' + v.pass + ' complete. Compare clues before the vote.</p>'}
+      ${chatLog(v)}
       <form id="chat"><input aria-label="Message" required name="text" autocomplete="off" placeholder="Write a message…" maxlength="200"><button aria-label="Send message" class="primary">${icon('send')}</button></form>
-      ${host ? (v.canExtend ? btn('another', 'Another clue round') : '<p>The clue board is full.</p>') + btn('end', 'Start voting', 'lock', 'primary') : '<small>Waiting for the host or the discussion timer.</small>'}`
+      ${discussion(v, host, 'end')}`
     case 'Voting':
-      return `<h3>Vote for an imposter</h3><p>${v.order.length - v.wait.length} of ${v.order.length} votes locked</p>${
+      return `<h3>${ballotTitle(v)}</h3>${majority(v)}<p>${v.active.length - v.wait.length} of ${v.active.length} votes locked</p>${
         mine
           ? `<form id="vote">${v.players
-              .filter((p) => p.id !== v.id)
+              .filter((p) => p.id !== v.id && v.candidates.includes(p.id))
               .map(
                 (p) =>
                   `<label class="choice"><input type="radio" name="text" value="${esc(p.id)}" required>${esc(p.name)}</label>`,
@@ -122,27 +165,29 @@ function controls(v, host) {
   }
 }
 function results(v, host) {
-  const r = v.result
-  return `<div class="split"><section class="panel"><h2>${r.spyWin ? 'Imposters win' : 'Ordinary players win'}</h2>
-  <p>${!r.accused ? 'No clear vote. The imposters escaped.' : person(v, r.accused) + ' got the most votes. ' + (r.steal ? 'The final guess stole the win!' : r.spyWin ? 'An ordinary player was accused.' : 'The imposters were caught.')}</p>
-  <dl><dt>Secret word</dt><dd>${esc(r.word)}</dd><dt>Related hint</dt><dd>${esc(r.hint)}</dd><dt>Imposters</dt><dd>${r.spies.map((id) => person(v, id)).join(', ')}</dd>${r.guess ? `<dt>Final guess</dt><dd>${esc(r.guess)}</dd>` : ''}</dl>
-  ${btn('scores', 'Session scoreboard', 'trophy')}${host ? btn('rematch', 'Play again', '', 'primary') : '<p>Waiting for the host to play again.</p>'}</section>
-  <section class="panel"><h3>Votes cast</h3>${v.order.map((id) => `<div class="row"><b>${person(v, id)}${r.spies.includes(id) ? ' <em>Imposter</em>' : ''}</b> → <span>${r.votes[id] ? person(v, r.votes[id]) : 'Abstained'}</span></div>`).join('')}</section></div>`
+  return `<section class="panel">${reveal(v)}
+  ${btn('scores', 'Session scoreboard', 'trophy')}${host ? btn('rematch', 'Play again', '', 'primary') : '<p>Waiting for the host to play again.</p>'}</section>`
 }
 export function game({ view: v, host, code, status, pending }) {
   if (!host && status !== 'Connected')
     return `<section class="panel center"><h2>${status}…</h2><p>Waiting for the host. Keep this tab open while we retry.</p>${btn('leave', 'Leave room')}</section>`
   const lobbyOpen = v.phase === 'Lobby',
-    title = lobbyOpen ? 'Room lobby' : v.phase === 'Role' ? 'Private role' : v.phase
+    title = lobbyOpen
+      ? 'Room lobby'
+      : v.phase === 'Role'
+        ? 'Private role'
+        : v.phase === 'Clues' && rules(v).passes === 1
+          ? 'Answers'
+          : v.phase
   const content = lobbyOpen
     ? lobby(v, host, code)
     : v.phase === 'Role'
       ? `<section class="panel center">${v.wait.includes(v.id) ? role(v) + btn('confirm', 'Got it', 'check', 'primary') : waiting('Role confirmed · Waiting for the group')}</section>`
       : v.phase === 'Results'
         ? results(v, host)
-        : `<div class="split"><section class="panel controls">${controls(v, host)}</section>${notebook(v)}</div>`
-  return `<section class="room"><div class="bar"><div><small class="accent">${lobbyOpen ? 'Private room' : 'Round ' + v.round}</small><h2>${title}</h2></div>
+        : `<div class="split"><section class="panel controls">${history(v)}${controls(v, host)}</section>${notebook(v)}</div>`
+  return `<section class="room"><div class="bar"><div><small class="accent">${lobbyOpen ? 'Private room' : esc(v.settings.variant) + ' · Round ' + v.round}</small><h2>${title}</h2></div>
   ${v.deadline ? '<span class="timer"></span>' : ''}
-  <div class="tools">${!lobbyOpen && v.phase !== 'Results' ? symbol('role', 'View my role', 'eye') : ''}${symbol('scores', 'Scoreboard', 'trophy')}${symbol('leave', 'Leave room', 'enter')}</div></div>
+  <div class="tools">${!lobbyOpen && v.phase !== 'Results' && v.active.includes(v.id) ? symbol('role', 'View my role', 'eye') : ''}${symbol('scores', 'Scoreboard', 'trophy')}${symbol('leave', 'Leave room', 'enter')}</div></div>
   <fieldset ${pending ? 'disabled' : ''}>${content}</fieldset><div role="status" class="pending">${pending ? 'Sending…' : ''}</div></section>`
 }

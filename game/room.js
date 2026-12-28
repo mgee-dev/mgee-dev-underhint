@@ -1,5 +1,8 @@
+import { modes, minimum } from './modes.js'
 import { categories } from './words.js'
 export const defaults = {
+  variant: 'Classic',
+  undercover: 1,
   capacity: 8,
   imposters: 1,
   category: 'Random',
@@ -13,6 +16,8 @@ export const defaults = {
 }
 const numbers = (n) => Array.from({ length: n }, (_, i) => i + 1)
 export const options = {
+  variant: Object.keys(modes),
+  undercover: numbers(4),
   capacity: numbers(12).slice(2),
   imposters: numbers(5),
   category: ['Random', ...categories],
@@ -45,7 +50,11 @@ export function validate(settings, n) {
     'Check the room settings.',
   )
   check(settings.capacity >= n, 'The room already has more players.')
-  check(settings.imposters * 2 < settings.capacity, 'Imposters must be a minority.')
+  check(
+    Object.entries(modes[settings.variant].fixed).every(([key, value]) => settings[key] === value),
+    'Incompatible mode settings.',
+  )
+  check(settings.capacity >= minimum(settings), 'Need more players for this role balance.')
   check(
     !(settings.system === 'Simultaneous' && settings.mode === 'Spoken'),
     'Spoken clues require sequential turns.',

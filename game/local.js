@@ -1,6 +1,7 @@
 import { emptyRoom, player, check, clean, defaults } from './room.js'
 import { action, apply, project } from './engine.js'
 import { random } from './roles.js'
+import { modes } from './modes.js'
 import { customKey } from './words.js'
 
 // Local handoffs are untimed. The authoritative clock is deliberately fixed;
@@ -8,14 +9,39 @@ import { customKey } from './words.js'
 const clock = 0
 const nameKey = (name) => name.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 
-function customEntry(answer, related) {
-  const word = clean(answer, 80)
-  const hint = clean(related, 48)
+function customEntry(pool, answer, related, third) {
+  const limit = pool === 'questions' ? 140 : 80
+  const word = clean(answer, limit)
   const id = customKey(word)
-  const clue = customKey(hint)
-  check(id && clue, 'Use letters or numbers in both the secret word and the hint.')
-  check(!clue.includes(id), 'The hint contains the secret word. Choose a less direct hint.')
-  return { id, word, hint, aliases: [], category: 'Custom' }
+  check(id, 'Use letters or numbers in your entry.')
+  const entry = { id, word, category: 'Custom', aliases: [] }
+  if (pool !== 'bank') {
+    entry.other = clean(related, limit)
+    const key = customKey(entry.other)
+    check(
+      ![word, entry.other].some((text) =>
+        /\b(impost[eo]r|undercover|insider|odd question)\b/i.test(text),
+      ),
+      'Keep role names out of private prompts.',
+    )
+    check(key && key !== id, 'Enter two different prompts.')
+    if (pool === 'questions') {
+      check(
+        [word, entry.other].every((q) => q.endsWith('?') && customKey(q).length >= 5),
+        'Use two complete questions ending in ?',
+      )
+      return entry
+    }
+    check(!key.includes(id) && !id.includes(key), 'Choose two distinct words.')
+    if (pool === 'pairs') return entry
+  }
+  entry.hint = clean(pool === 'trios' ? third : related, 48)
+  const clue = customKey(entry.hint)
+  check(
+    clue && !clue.includes(id) && (!entry.other || !clue.includes(customKey(entry.other))),
+    'The hint contains the secret word or is invalid. Choose a less direct hint.',
+  )
+  return entry
 }
 
 export function localGame(names, settings = {}, source = 'Random', firstMaster = null) {
@@ -38,6 +64,7 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
   const s = emptyRoom({
     ...defaults,
     ...settings,
+    ...modes[settings.variant ?? 'Classic']?.fixed,
     capacity,
     clueTime: 0,
     discussion: 0,
@@ -104,9 +131,9 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
       check((choosing() || seat()) && !shown)
       shown = true
     },
-    choose(word, hint) {
+    choose(word, hint, third) {
       check(choosing() && shown, 'Reveal the Game Master screen first.')
-      start(customEntry(word, hint))
+      start(customEntry(modes[s.settings.variant].pool, word, hint, third))
     },
     hide() {
       shown = false

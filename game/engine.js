@@ -1,8 +1,8 @@
-import { assign, shuffle } from './roles.js'
+import { random } from './roles.js'
 import { check, clean, validate, remove } from './room.js'
-import { draw } from './words.js'
+import { rules, minimum, deal } from './modes.js'
 import { clue, shareClues } from './clues.js'
-import { score, tally } from './scoring.js'
+import { score, leaders, switchScores } from './scoring.js'
 
 function phase(s, name, seconds, now, wait = []) {
   s.phase = name
@@ -13,18 +13,15 @@ function phase(s, name, seconds, now, wait = []) {
 function start(s, now, localEntry) {
   const ids = s.players.map((p) => p.id)
   check(
-    ids.length >= 3 && s.settings.imposters * 2 < ids.length,
-    'Need at least three players and an ordinary majority.',
+    ids.length >= minimum(s.settings),
+    'Need ' + minimum(s.settings) + ' active players and an ordinary majority.',
   )
   check(
     s.players.every((p) => p.online && p.ready),
     'Everyone must be online and ready.',
   )
   s.round++
-  s.entry = localEntry ?? draw(s.settings.category, s.used)
-  s.spies = assign(ids, s.settings.imposters, s.previous)
-  s.previous = s.spies
-  s.order = shuffle(ids)
+  deal(s, ids, localEntry)
   s.clues = []
   s.pass = 0
   s.chat = []
@@ -36,8 +33,12 @@ function start(s, now, localEntry) {
 // also carry chat, players, private cards, results and the wire envelope.
 const bytes = (value) => new TextEncoder().encode(JSON.stringify(value)).length
 function canExtend(s) {
-  const budget = s.localController ? 256 * 1024 : 24 * 1024
-  return bytes(s.clues) + 360 * s.order.length <= budget
+  if (rules(s).pool === 'questions') return false
+  const budget = s.localController ? 256 * 1024 : 32 * 1024
+  const n = s.active.length
+  // Save a full compulsory pass for each possible subsequent elimination.
+  const reserve = rules(s).elimination ? (n * (n - 1)) / 2 - 3 : 0
+  return bytes(s.clues) + 360 * (n + reserve) <= budget
 }
 export function restoreRounds(s, now = Date.now()) {
   if (!Object.hasOwn(s.settings, 'passes')) return
@@ -46,16 +47,18 @@ export function restoreRounds(s, now = Date.now()) {
   s.rev++
 }
 function nextPass(s, now) {
-  if (s.pass >= 2) {
-    check(s.clues.length === s.pass && s.clues.every((pass) => pass.length === s.order.length))
-    return phase(s, 'Discussion', s.settings.discussion, now)
+  if (s.pass >= rules(s).passes) {
+    check(s.clues.length === s.pass && s.clues.at(-1).length === s.active.length)
+    const timer =
+      s.settings.discussion || (!s.localController && !s.active.includes('host') ? 60 : 0)
+    return phase(s, 'Discussion', timer, now)
   }
   beginPass(s, now)
 }
 function beginPass(s, now) {
   s.pass++
   s.clues.push([])
-  s.remaining = [...s.order]
+  s.remaining = [...s.active]
   nextTurn(s, now)
 }
 function nextTurn(s, now) {
@@ -72,13 +75,42 @@ function finish(s, now, guess) {
   phase(s, 'Results', 0, now)
 }
 function count(s, now) {
-  s.accused = tally(s.votes)
-  if (s.settings.final && s.spies.includes(s.accused)) phase(s, 'Final guess', 30, now, [s.accused])
+  const m = rules(s)
+  let top = leaders(s.votes)
+  if (m.elimination && top.length !== 1) {
+    if (!s.runoff) return vote(s, now, top.length ? top : s.active)
+    if (!top.length) top = s.candidates
+    top = [top[random(top.length)]]
+    s.drawn = true
+  }
+  s.accused = top.length === 1 ? top[0] : null
+  for (const [id, target] of Object.entries(s.votes))
+    if (s.spies.includes(target) && !s.correct.includes(id)) s.correct.push(id)
+  if (m.elimination) {
+    s.active = s.active.filter((id) => id !== s.accused)
+    const out = { id: s.accused, drawn: s.drawn }
+    if (m.pool === 'bank') out.role = m.role(s, s.accused)
+    s.out.push(out)
+    if (m.outcome(s) === null) {
+      s.votes = {}
+      s.accused = null
+      s.runoff = false
+      s.candidates = []
+      return beginPass(s, now)
+    }
+  }
+  if (m.guess && s.settings.final && s.spies.includes(s.accused))
+    phase(s, 'Final guess', 30, now, [s.accused])
   else finish(s, now)
 }
-function vote(s, now) {
-  check(s.pass >= 2)
-  phase(s, 'Voting', s.settings.voting, now, [...s.order])
+function vote(s, now, runoff = null) {
+  check(s.pass >= rules(s).passes)
+  s.runoff = !!runoff
+  s.candidates = runoff ?? s.active
+  s.votes = {}
+  s.voters = [...s.active]
+  s.drawn = false
+  phase(s, 'Voting', s.settings.voting, now, [...s.active])
 }
 export function tick(s, now = Date.now()) {
   const due = s.deadline && now >= s.deadline
@@ -125,6 +157,7 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
     case 'Lobby/settings':
       check(host)
       validate(v, s.players.length)
+      if (v.variant !== s.settings.variant) switchScores(s, v.variant)
       s.settings = v
       for (const guest of s.players) guest.ready = guest.id === id
       s.stage++
@@ -150,20 +183,24 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
       submit(s, id, clue(s, id, v), now)
       break
     case 'Discussion/chat':
+      check(s.active.includes(id))
       s.chat.push({ id, text: clean(v, 200) })
-      while (s.chat.length > 40 || bytes(s.chat) > 27 * 1024) s.chat.shift()
+      while (s.chat.length > 40 || bytes(s.chat) > 18 * 1024) s.chat.shift()
       break
     case 'Discussion/another':
-      check(host)
+      check(host && (s.localController || s.active.includes(id)))
       check(canExtend(s), 'The clue board is full. Start voting.')
       beginPass(s, now)
       break
     case 'Discussion/end':
-      check(host)
+      check(host && (s.localController || s.active.includes(id)))
       vote(s, now)
       break
     case 'Voting/vote':
-      check(s.wait.includes(id) && s.order.includes(v) && v !== id, 'Choose another player once.')
+      check(
+        s.wait.includes(id) && s.candidates.includes(v) && v !== id,
+        'Choose another player once.',
+      )
       s.votes[id] = v
       s.wait = s.wait.filter((x) => x !== id)
       if (!s.wait.length) count(s, now)
@@ -214,11 +251,15 @@ export function project(s, id) {
     ),
   }
   if (phase === 'Lobby') return view
-  const spy = s.spies.includes(id)
-  view.role = spy ? 'Imposter' : 'Ordinary'
-  if (!spy) view.word = s.entry.word
-  else if (settings.hint === 'Related word') view.hint = s.entry.hint
-  else if (settings.hint === 'Category only') view.hint = s.entry.category
+  const m = rules(s)
+  view.active = s.active
+  view.out = s.out
+  if (s.active.includes(id)) Object.assign(view, m.card(s, id))
+  if (phase === 'Voting') {
+    view.candidates = s.candidates
+    view.runoff = s.runoff
+  }
+  if (m.pool === 'questions' && !['Role', 'Clues'].includes(phase)) view.majority = s.entry.word
   view.wait = [...s.wait]
   view.order = s.order
   view.pass = s.pass
@@ -227,10 +268,13 @@ export function project(s, id) {
   view.chat = s.chat
   if (phase === 'Results') {
     view.result = {
+      roles: Object.fromEntries(s.order.map((id) => [id, m.role(s, id)])),
+      other: s.entry.other,
       word: s.entry.word,
       hint: s.entry.hint,
       spies: s.spies,
       votes: s.votes,
+      voters: s.voters,
       accused: s.accused,
       guess: s.guess,
       steal: s.steal,
