@@ -868,3 +868,24 @@ html.local-handoff,
 
 /* Hide settings that do not apply to the chosen local word source. */
 .local-panel [hidden] { display: none; }
+
+.master-field {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff05;
+}
+.master-field label {
+  color: var(--gold);
+}
+.master-field input {
+  color: var(--ink);
+}
+.local-panel:has(#custom-word) h2 {
+  margin-top: 10px;
+}
+#custom-word + button {
+  margin-top: 0;
+}

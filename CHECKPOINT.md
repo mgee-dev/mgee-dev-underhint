@@ -17,6 +17,10 @@ Chromium tests at 375 and 768 pixels passed name-only handoffs, outside taps, hi
 
 Full `npm run check` passed all 27 Node tests, 3/6/12-seat simulated online rounds and both local Chromium scenarios.
 
-## Custom word setter
+## Custom Word · PR #3
 
-Added an optional custom word source for Pass & Play. A separate, non-playing setter receives the same private handoff before each round and supplies a word and related hint. Their name cannot duplicate a player's; they are excluded from the game roster and scoring. The default random-word mode and online action payloads are unchanged. Added regression coverage; tests still need execution on this branch.
+Branch `feature/custom-word-setter` targets `main`. Local Pass & Play defaults to Random. Custom uses a separate Game Master name outside the 3–12 active seats. Before each round the black handoff leads to a blank private form. Hiding clears the draft. Only the in-process local controller can supply a custom entry to the engine. The relay protocol and word bank are unchanged.
+
+Validation covers duplicate Game Master names, malformed inputs, and answer disclosure in hints and ordinary typed clues. Unicode comparison is scoped to custom entries. The shared-device trust model still applies. Players can reveal information by speaking or in discussion. No physical-device or public-relay testing in this revision.
+
+Full `npm run check` passed 32 Node tests, simulated online games at 3/6/12 seats, Random phone/tablet rounds and offline Custom rounds at 3 and 12 active players plus the Game Master. Checked role isolation, hint and clue validation, hidden votes, team scoring, final guess, empty rematch forms and a second word. The generated [module map](docs/map.md) is current.

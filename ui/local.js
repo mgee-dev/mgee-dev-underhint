@@ -1,34 +1,63 @@
 import { localGame } from '../game/local.js'
 import { options } from '../game/room.js'
-import { esc, button as btn, submit, field } from './components.js'
+import { esc, button as btn, submit, field, icon } from './components.js'
 import { role, scores } from './screens.js'
 import { load, applyPrefs } from './settings.js'
 
 const main = document.querySelector('main')
 applyPrefs(load())
 let game
-const name = (v, id) => esc(v.players.find(p => p.id === id)?.name)
+const name = (v, id) => esc(v.players.find((p) => p.id === id)?.name)
 const select = (key, label, values, initial) =>
-  '<label>' + label + '<select name="' + key + '">' + values.map(x =>
-    '<option value="' + esc(x) + '"' + (x === initial ? ' selected' : '') + '>' +
-    esc(x === true ? 'Enabled' : x === false ? 'Disabled' : x) + '</option>'
-  ).join('') + '</select></label>'
-const error = msg => { const el = document.querySelector('#error'); if (el) el.textContent = msg }
-const panel = (html) => '<section class="panel center local-panel">' + html + '<div id="error" role="alert"></div></section>'
+  '<label>' +
+  label +
+  '<select name="' +
+  key +
+  '">' +
+  values
+    .map(
+      (x) =>
+        '<option value="' +
+        esc(x) +
+        '"' +
+        (x === initial ? ' selected' : '') +
+        '>' +
+        esc(x === true ? 'Enabled' : x === false ? 'Disabled' : x) +
+        '</option>',
+    )
+    .join('') +
+  '</select></label>'
+const error = (msg) => {
+  const el = document.querySelector('#error')
+  if (el) el.textContent = msg
+}
+const panel = (html) =>
+  '<section class="panel center local-panel">' +
+  html +
+  '<div id="error" role="alert"></div></section>'
 function names() {
   const count = Number(document.querySelector('[name=count]').value)
-  const old = [...document.querySelectorAll('#names input')].map(el => el.value)
-  document.querySelector('#names').innerHTML = Array.from({length:count}, (_,i) =>
-    field('p'+i, 'Player '+(i+1), 18, 'Nickname', old[i] ?? 'Player '+(i+1))
+  const imposters = main.querySelector('[name=imposters]')
+  for (const option of imposters.options) option.disabled = Number(option.value) * 2 >= count
+  if (Number(imposters.value) * 2 >= count) imposters.value = String(Math.floor((count - 1) / 2))
+  const old = [...document.querySelectorAll('#names input')].map((el) => el.value)
+  document.querySelector('#names').innerHTML = Array.from({ length: count }, (_, i) =>
+    field('p' + i, 'Player ' + (i + 1), 18, 'Nickname', old[i] ?? 'Player ' + (i + 1)),
   ).join('')
 }
 function wordSource() {
   const custom = main.querySelector('[name=source]').value === 'Custom'
-  for (const key of ['setter', 'category', 'hint']) {
-    const el = main.querySelector('[name=' + key + ']')
-    el.disabled = key === 'setter' ? !custom : custom
-    el.closest('label').hidden = el.disabled
+  const form = main.querySelector('#setup')
+  form.querySelector('.master-field').hidden = !custom
+  form.elements.setter.disabled = !custom
+  for (const field of [form.elements.category, form.elements.hint]) {
+    field.disabled = custom
+    field.closest('label').hidden = custom
   }
+  form.querySelector('button').innerHTML = custom
+    ? icon('lock') + 'Pass to Game Master'
+    : icon('check') + 'Start game'
+  error('')
 }
 function setHandoff(covered) {
   document.documentElement.classList.toggle('local-handoff', covered)
@@ -37,28 +66,58 @@ function setHandoff(covered) {
 function setup() {
   setHandoff(false)
   game = null
-  main.innerHTML = panel('<small class="accent">One device</small><h2>Pass &amp; Play</h2><p>Gather 3–12 players. Pass the device to the player named on the black screen. Tap your name only when everyone else is looking away. No internet connection is needed during a loaded game.</p><form id="setup">' +
-    select('count','Active players',options.capacity,5) + '<div id="names" class="grid"></div>' +
-    select('source','Word source',['Random','Custom'],'Random') +
-    field('setter','Word setter (does not play)',18,'Enter a separate nickname') + '<div class="grid">' +
-    select('category','Category',options.category,'Random') +
-    select('imposters','Imposters',options.imposters,1) +
-    select('hint','Imposter hint',options.hint,'Related word') +
-    select('mode','Communication',options.mode,'Mixed') +
-    select('system','Clue order',options.system,'Sequential') +
-    select('passes','Clue rounds',options.passes,1) +
-    select('final','Final guess',options.final,true) +
-    '</div><small>Custom words require a separate non-playing setter, who chooses the word and hint every round. Local rounds have no timers. Simultaneous clues must be typed.</small>' + submit('Start game','check') + '</form>')
+  main.innerHTML = panel(`
+    <small class="accent">One device</small><h2>Pass &amp; Play</h2>
+    <p>Pass the device to the person named on the black screen. Tap your name when everyone else is looking away.</p>
+    <form id="setup">
+      <div class="grid">
+        ${select('source', 'Word Source', ['Random', 'Custom'], 'Random')}
+        ${select('count', 'Active players', options.capacity, 5)}
+      </div>
+      <div class="master-field" hidden>
+        ${field('setter', 'Game Master name', 18, 'Enter a separate nickname')}
+        <small>The Game Master sets the word and hint privately each round. They sit out and don’t count toward the 3–12 players.</small>
+      </div>
+      <div id="names" class="grid"></div>
+      <div class="grid">
+        ${select('category', 'Category', options.category, 'Random')}
+        ${select('hint', 'Imposter hint', options.hint, 'Related word')}
+        ${select('imposters', 'Imposters', options.imposters, 1)}
+        ${select('mode', 'Communication', options.mode, 'Mixed')}
+        ${select('system', 'Clue order', options.system, 'Sequential')}
+        ${select('passes', 'Clue rounds', options.passes, 1)}
+        ${select('final', 'Final guess', options.final, true)}
+      </div>
+      <small>Local rounds have no timers. Simultaneous clues must be typed.</small>
+      ${submit('Start game', 'check')}
+    </form>`)
   names()
   wordSource()
 }
 function board(v) {
   if (!v.clues?.length) return ''
-  return '<section class="panel"><h3>Clue board</h3>' + v.clues.map((pass,i) =>
-    '<h4>Clue round ' + (i+1) + '</h4>' + pass.map(c =>
-      '<div class="row"><b>' + name(v,c.id) + '</b><span>' + esc(c.text ?? 'Locked') + '</span></div>'
-    ).join('')
-  ).join('') + '</section>'
+  return (
+    '<section class="panel"><h3>Clue board</h3>' +
+    v.clues
+      .map(
+        (pass, i) =>
+          '<h4>Clue round ' +
+          (i + 1) +
+          '</h4>' +
+          pass
+            .map(
+              (c) =>
+                '<div class="row"><b>' +
+                name(v, c.id) +
+                '</b><span>' +
+                esc(c.text ?? 'Locked') +
+                '</span></div>',
+            )
+            .join(''),
+      )
+      .join('') +
+    '</section>'
+  )
 }
 function render() {
   if (!game) return setup()
@@ -71,83 +130,214 @@ function render() {
     return
   }
   const heading = '<small class="accent">Round ' + v.round + ' · ' + esc(v.phase) + '</small>'
-  const hide = btn('hide','Hide my screen','lock','plain')
+  const hide = btn('hide', 'Hide my screen', 'lock', 'plain')
   let html = ''
-  switch(v.phase) {
+  switch (v.phase) {
     case 'Choose word':
-      html = heading + '<h2>' + esc(v.name) + '</h2><p>Choose a secret word and a related hint. Only ordinary players see the word; imposters see the hint. You are not playing or voting this round.</p>' +
-        '<form id="custom-word">' + field('word','Secret word',80,'Enter the secret word') + field('hint','Imposter hint',48,'Enter a related hint') + submit('Lock word &amp; pass','lock') + '</form>' + hide
+      html = `
+        <small class="accent">Game Master · Round ${v.round}</small>
+        <h2>${esc(v.name)}</h2>
+        <p>Keep this screen private. Ordinary players see the secret word. Imposters see only your hint.</p>
+        <form id="custom-word" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
+          ${field('word', 'Secret word', 80, 'Enter a word or phrase')}
+          ${field('hint', 'Imposter hint', 48, 'Give a related hint')}
+          <small>Leave the secret word out of the hint. Hiding this screen clears both fields.</small>
+          ${submit('Lock word &amp; pass', 'lock')}
+        </form>
+        ${hide}`
       break
     case 'Role':
-      html = heading + '<h2>' + name(v,v.id) + '</h2>' + role(v) + btn('confirm','Hide &amp; pass','check','primary') + hide
+      html =
+        heading +
+        '<h2>' +
+        name(v, v.id) +
+        '</h2>' +
+        role(v) +
+        btn('confirm', 'Hide &amp; pass', 'check', 'primary') +
+        hide
       break
     case 'Clues':
-      html = heading + '<h2>' + name(v,v.id) + '</h2><p>Clue ' + v.pass + ' of ' + v.settings.passes + '</p>' + role(v)
-      if (v.settings.mode !== 'Spoken') html += '<form id="clue">' + field('text','Your clue',48,'Type a subtle clue…') + submit('Submit &amp; pass','send') + '</form>'
-      if (v.settings.mode !== 'Typed' && v.settings.system === 'Sequential') html += btn('spoken','I gave my clue aloud','chat')
-      html += btn('skip','Skip clue','','plain') + hide
+      html =
+        heading +
+        '<h2>' +
+        name(v, v.id) +
+        '</h2><p>Clue ' +
+        v.pass +
+        ' of ' +
+        v.settings.passes +
+        '</p>' +
+        role(v)
+      if (v.settings.mode !== 'Spoken')
+        html +=
+          '<form id="clue">' +
+          field('text', 'Your clue', 48, 'Type a subtle clue…') +
+          submit('Submit &amp; pass', 'send') +
+          '</form>'
+      if (v.settings.mode !== 'Typed' && v.settings.system === 'Sequential')
+        html += btn('spoken', 'I gave my clue aloud', 'chat')
+      html += btn('skip', 'Skip clue', '', 'plain') + hide
       break
     case 'Discussion':
-      html = heading + '<h2>Discuss the clues</h2><p>Talk together or write a shared message. When everyone is ready, start private voting.</p>' +
-        '<div class="log" role="log">' + (v.chat.map(c => '<p><b>'+name(v,c.id)+'</b> '+esc(c.text)+'</p>').join('') || '<small>No messages yet.</small>') + '</div>' +
-        '<form id="discuss"><label>Speaking as<select name="who">' + v.players.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('') + '</select></label>' + field('text','Message',200) + submit('Add message','send') + '</form>' + btn('vote','Start private voting','lock','primary')
+      html =
+        heading +
+        '<h2>Discuss the clues</h2><p>Talk together or write a shared message. When everyone is ready, start private voting.</p>' +
+        '<div class="log" role="log">' +
+        (v.chat.map((c) => '<p><b>' + name(v, c.id) + '</b> ' + esc(c.text) + '</p>').join('') ||
+          '<small>No messages yet.</small>') +
+        '</div>' +
+        '<form id="discuss"><label>Speaking as<select name="who">' +
+        v.players
+          .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
+          .join('') +
+        '</select></label>' +
+        field('text', 'Message', 200) +
+        submit('Add message', 'send') +
+        '</form>' +
+        btn('vote', 'Start private voting', 'lock', 'primary')
       break
     case 'Voting':
-      html = heading + '<h2>' + name(v,v.id) + '</h2><p>Vote for one other player. Your vote stays hidden until the reveal.</p><form id="vote">' +
-        v.players.filter(p=>p.id!==v.id).map(p=>'<label class="choice"><input type="radio" name="text" value="'+esc(p.id)+'" required>'+esc(p.name)+'</label>').join('') +
-        submit('Lock vote &amp; pass','lock') + '</form>' + hide
+      html =
+        heading +
+        '<h2>' +
+        name(v, v.id) +
+        '</h2><p>Vote for one other player. Your vote stays hidden until the reveal.</p><form id="vote">' +
+        v.players
+          .filter((p) => p.id !== v.id)
+          .map(
+            (p) =>
+              '<label class="choice"><input type="radio" name="text" value="' +
+              esc(p.id) +
+              '" required>' +
+              esc(p.name) +
+              '</label>',
+          )
+          .join('') +
+        submit('Lock vote &amp; pass', 'lock') +
+        '</form>' +
+        hide
       break
     case 'Final guess':
-      html = heading + '<h2>' + name(v,v.id) + '</h2><p>You were caught. Guess the secret word to steal the win.</p><form id="guess">' + field('text','Final guess',80) + submit('Submit guess') + '</form>' + btn('pass','Pass','','plain') + hide
+      html =
+        heading +
+        '<h2>' +
+        name(v, v.id) +
+        '</h2><p>You were caught. Guess the secret word to steal the win.</p><form id="guess">' +
+        field('text', 'Final guess', 80) +
+        submit('Submit guess') +
+        '</form>' +
+        btn('pass', 'Pass', '', 'plain') +
+        hide
       break
     case 'Results': {
       const r = v.result
-      html = heading + '<h2>' + (r.spyWin ? 'Imposters win' : 'Ordinary players win') + '</h2><dl><dt>Secret word</dt><dd>'+esc(r.word)+'</dd><dt>Hint</dt><dd>'+esc(r.hint)+'</dd><dt>Imposters</dt><dd>'+r.spies.map(id=>name(v,id)).join(', ')+'</dd><dt>Accused</dt><dd>'+(r.accused?name(v,r.accused):'No clear vote')+'</dd>'+(r.guess?'<dt>Final guess</dt><dd>'+esc(r.guess)+'</dd>':'')+'</dl><h3>Votes</h3>'+
-        v.order.map(id=>'<div class="row"><b>'+name(v,id)+'</b><span>'+(r.votes[id]?name(v,r.votes[id]):'Abstained')+'</span></div>').join('') +
-        '<h3>Session scores</h3>'+scores(v)+btn('rematch','Next round','check','primary')+btn('quit','End local game','','plain')
+      html =
+        heading +
+        '<h2>' +
+        (r.spyWin ? 'Imposters win' : 'Ordinary players win') +
+        '</h2><dl><dt>Secret word</dt><dd>' +
+        esc(r.word) +
+        '</dd><dt>Hint</dt><dd>' +
+        esc(r.hint) +
+        '</dd><dt>Imposters</dt><dd>' +
+        r.spies.map((id) => name(v, id)).join(', ') +
+        '</dd><dt>Accused</dt><dd>' +
+        (r.accused ? name(v, r.accused) : 'No clear vote') +
+        '</dd>' +
+        (r.guess ? '<dt>Final guess</dt><dd>' + esc(r.guess) + '</dd>' : '') +
+        '</dl><h3>Votes</h3>' +
+        v.order
+          .map(
+            (id) =>
+              '<div class="row"><b>' +
+              name(v, id) +
+              '</b><span>' +
+              (r.votes[id] ? name(v, r.votes[id]) : 'Abstained') +
+              '</span></div>',
+          )
+          .join('') +
+        '<h3>Session scores</h3>' +
+        scores(v) +
+        btn('rematch', 'Next round', 'check', 'primary') +
+        btn('quit', 'End local game', '', 'plain')
       break
     }
   }
-  main.innerHTML = panel(html) + (['Clues','Discussion','Voting'].includes(v.phase) ? '<div class="local-board">'+board(v)+'</div>' : '')
-  window.scrollTo(0,0)
+  main.innerHTML =
+    panel(html) +
+    (['Clues', 'Discussion', 'Voting'].includes(v.phase)
+      ? '<div class="local-board">' + board(v) + '</div>'
+      : '')
+  window.scrollTo(0, 0)
 }
-main.addEventListener('change', e => {
-  if(e.target.name === 'count') names()
-  if(e.target.name === 'source') wordSource()
+main.addEventListener('change', (e) => {
+  if (e.target.name === 'count') names()
+  if (e.target.name === 'source') wordSource()
 })
-main.addEventListener('submit', e => {
+main.addEventListener('submit', (e) => {
   e.preventDefault()
   const f = new FormData(e.target)
   try {
     if (e.target.id === 'setup') {
       const n = Number(f.get('count'))
-      game = localGame(Array.from({length:n},(_,i)=>f.get('p'+i)), {
-        imposters:Number(f.get('imposters')), category:f.get('category') ?? 'Random', hint:f.get('hint') ?? 'Related word',
-        mode:f.get('mode'), system:f.get('system'), passes:Number(f.get('passes')), final:f.get('final')==='true',
-      }, f.get('source') === 'Custom' ? f.get('setter') : null)
-    } else if (e.target.id === 'custom-word') game.choose(f.get('word'),f.get('hint'))
-    else if (e.target.id === 'discuss') game.discuss(f.get('who'),f.get('text'))
+      game = localGame(
+        Array.from({ length: n }, (_, i) => f.get('p' + i)),
+        {
+          imposters: Number(f.get('imposters')),
+          category: f.get('category') ?? 'Random',
+          hint: f.get('hint') ?? 'Related word',
+          mode: f.get('mode'),
+          system: f.get('system'),
+          passes: Number(f.get('passes')),
+          final: f.get('final') === 'true',
+        },
+        f.get('source') === 'Custom' ? (f.get('setter') ?? '') : null,
+      )
+    } else if (e.target.id === 'custom-word') {
+      game.choose(f.get('word'), f.get('hint'))
+    } else if (e.target.id === 'discuss') game.discuss(f.get('who'), f.get('text'))
     else game.advance(f.get('text'))
     render()
-  } catch (err) { error(err.message) }
+  } catch (err) {
+    error(err.message)
+  }
 })
-main.addEventListener('click', e => {
+main.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.do
-  if(!a || !game) return
+  if (!a || !game) return
   try {
-    switch(a) {
-      case 'reveal': game.reveal(); break
-      case 'hide': game.hide(); break
-      case 'confirm': game.advance(); break
-      case 'spoken': game.advance(true); break
-      case 'skip': case 'pass': game.advance(null); break
-      case 'vote': game.vote(); break
-      case 'rematch': game.rematch(); break
-      case 'quit': if(confirm('End this local session?')) setup(); return
-      default: return
+    switch (a) {
+      case 'reveal':
+        game.reveal()
+        break
+      case 'hide':
+        game.hide()
+        break
+      case 'confirm':
+        game.advance()
+        break
+      case 'spoken':
+        game.advance(true)
+        break
+      case 'skip':
+      case 'pass':
+        game.advance(null)
+        break
+      case 'vote':
+        game.vote()
+        break
+      case 'rematch':
+        game.rematch()
+        break
+      case 'quit':
+        if (confirm('End this local session?')) setup()
+        return
+      default:
+        return
     }
     render()
-  } catch(err) { error(err.message) }
+  } catch (err) {
+    error(err.message)
+  }
 })
 // Cover private content when the device is backgrounded, and discard the
 // in-memory game on navigation so the back button cannot reopen a role.
@@ -160,5 +350,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) coverPrivateTurn()
 })
 document.addEventListener('freeze', coverPrivateTurn)
-window.addEventListener('pagehide', () => { game = null; setup() })
+window.addEventListener('pagehide', () => {
+  game = null
+  setup()
+})
 setup()

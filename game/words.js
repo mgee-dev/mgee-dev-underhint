@@ -5,6 +5,13 @@ export const normalize = (text) =>
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[^a-z0-9]/g, '')
+// Custom answers need a Unicode comparison key. Keep the bank's existing
+// IDs and alias matching unchanged, including for online rooms.
+export const customKey = (text) =>
+  text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
 export const categories = Object.keys(source)
 export const words = categories.flatMap((category) =>
   source[category]
@@ -16,8 +23,10 @@ export const words = categories.flatMap((category) =>
       return { id: normalize(word), category, word, aliases, hints: clues.split(',') }
     }),
 )
-export const matches = (entry, value) =>
-  [entry.word, ...entry.aliases].some((w) => normalize(w) === normalize(value))
+export function matches(entry, value) {
+  if (entry.category === 'Custom') return entry.id === customKey(value)
+  return [entry.word, ...entry.aliases].some((w) => normalize(w) === normalize(value))
+}
 export function draw(category, used) {
   const pool = words.filter((w) => category === 'Random' || w.category === category)
   let fresh = pool.filter((w) => !used.includes(w.id))

@@ -191,3 +191,17 @@ test('per-peer action limits reset', () => {
   assert.throws(() => rate(peer, 20))
   rate(peer, 5010)
 })
+
+test('online action payloads cannot replace a word-bank draw', () => {
+  const s = room('Alice', { ...defaults, category: 'Animals' })
+  for (const id of ['bob', 'cam']) {
+    add(s, id, id)
+    send(s, id, 'ready', true)
+  }
+  const injected = { category: 'Custom', word: 'Outside the bank', hint: 'Override' }
+  assert.throws(() => send(s, 'bob', 'start', injected))
+  apply(s, 'host', { ...action(s, 'start', injected), localEntry: injected }, 100)
+  assert.equal(s.entry.category, 'Animals')
+  assert.ok(words.some(w => w.id === s.entry.id && w.word === s.entry.word))
+  assert.deepEqual(s.used, [s.entry.id])
+})
