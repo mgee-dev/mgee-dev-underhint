@@ -267,6 +267,146 @@ async function runLocal(b, final) {
     await p.close()
   }
 }
+async function runCustom(b, count) {
+  const tablet = count === 12
+  const viewport = tablet ? { width: 768, height: 1024 } : { width: 375, height: 812 }
+  const p = await b.newPage({ viewport, isMobile: true, hasTouch: true })
+  const requests = []
+  const master = 'Quizmaster'
+  const names = Array.from({ length: count }, (_, i) => 'Player ' + (i + 1))
+  const text = () => p.locator('main').innerText()
+  const wordField = p.locator('#custom-word [name=word]')
+  const hintField = p.locator('#custom-word [name=hint]')
+  const fits = async () =>
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  async function reveal(expected) {
+    const button = p.locator('[data-do=reveal]')
+    const name = await button.textContent()
+    if (expected) assert.equal(name, expected)
+    else assert.ok(names.includes(name))
+    assert.equal((await p.locator('body').innerText()).trim(), name)
+    assert.equal(await p.locator('main input,main .role').count(), 0)
+    assert.equal(
+      await p.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgb(0, 0, 0)',
+    )
+    await button.tap()
+    assert.equal(await p.locator('main h2').first().textContent(), name)
+    return name
+  }
+  async function enterWord(word, hint) {
+    await wordField.fill(word)
+    await hintField.fill(hint)
+    await form(p, 'custom-word')
+  }
+  p.on('request', (r) => {
+    if (r.url().startsWith('https://ppng.io/')) requests.push(r.url())
+  })
+  p.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await p.goto(url + 'local.html')
+    await p.context().setOffline(true)
+    const source = p.getByLabel('Word Source')
+    assert.equal(await source.inputValue(), 'Random')
+    assert.ok(await p.locator('[name=setter]').isHidden())
+    await p.selectOption('[name=category]', 'Animals')
+    await source.selectOption('Custom')
+    assert.ok(await p.locator('[name=category]').isHidden())
+    assert.ok(await p.locator('[name=hint]').isHidden())
+    await source.selectOption('Random')
+    assert.equal(await p.locator('[name=category]').inputValue(), 'Animals')
+    await source.selectOption('Custom')
+    await p.selectOption('[name=count]', String(count))
+    await p.selectOption('[name=mode]', 'Typed')
+    await p.selectOption('[name=final]', String(tablet))
+    if (tablet) await p.selectOption('[name=imposters]', '2')
+    await fits()
+    await p.fill('[name=setter]', ' player 1 ')
+    await form(p, 'setup')
+    assert.match(await p.innerText('#error'), /Game Master/)
+    await p.fill('[name=setter]', master)
+    await form(p, 'setup')
+    await reveal(master)
+    await fits()
+    await enterWord('Lantern', 'A paper Lán-tern')
+    assert.match(await p.innerText('#error'), /contains the secret word/)
+    await click(p, 'hide')
+    await reveal(master)
+    assert.equal(await wordField.inputValue(), '')
+    assert.equal(await hintField.inputValue(), '')
+    await wordField.fill('Draft')
+    await p.evaluate(() => document.dispatchEvent(new Event('freeze')))
+    await reveal(master)
+    assert.equal(await wordField.inputValue(), '')
+    await enterWord('Lantern', 'Glow')
+    const spies = []
+    for (const name of names) {
+      await reveal(name)
+      const imposter = (await p.locator('.role h2').textContent()) === 'Imposter'
+      assert.equal(await p.locator('.role strong').textContent(), imposter ? 'Glow' : 'Lantern')
+      assert.ok(!(await text()).includes(imposter ? 'Lantern' : 'Glow'))
+      if (imposter) spies.push(name)
+      await click(p, 'confirm')
+    }
+    assert.equal(spies.length, tablet ? 2 : 1)
+    for (let i = 0; i < count; i++) {
+      const name = await reveal()
+      if (spies.includes(name)) assert.ok(!(await text()).includes('Lantern'))
+      else if (!tablet) {
+        await form(p, 'clue', 'Paper lantern')
+        assert.match(await p.innerText('#error'), /secret word/)
+      }
+      await form(p, 'clue', 'Clue ' + i)
+    }
+    assert.ok(!/Lantern|Glow|Quizmaster/.test(await text()))
+    assert.equal(await p.locator('[name=who] option').count(), count)
+    await click(p, 'vote')
+    for (let i = 0; i < count; i++) {
+      const voter = await reveal()
+      assert.equal(await p.locator('input[type=radio]').count(), count - 1)
+      assert.ok(!/Lantern|Glow|Quizmaster/.test(await text()))
+      await p
+        .getByLabel(voter === spies[0] ? names.find((n) => !spies.includes(n)) : spies[0], {
+          exact: true,
+        })
+        .check()
+      await form(p, 'vote')
+    }
+    if (tablet) {
+      await reveal(spies[0])
+      assert.ok(!(await text()).includes('Lantern'))
+      await form(p, 'guess', 'LANTERN')
+    }
+    await phase(p, tablet ? 'Imposters win' : 'Ordinary players win')
+    assert.equal(await p.locator('tbody tr').count(), count)
+    assert.ok(!(await text()).includes(master))
+    assert.ok((await text()).includes('Lantern'))
+    await fits()
+    await click(p, 'rematch')
+    await reveal(master)
+    assert.equal(await wordField.inputValue(), '')
+    assert.equal(await hintField.inputValue(), '')
+    await enterWord('Glacier', 'Mountain')
+    await reveal(names[0])
+    assert.ok(!/Lantern|Glow/.test(await text()))
+    assert.match(await p.locator('.role strong').textContent(), /^(Glacier|Mountain)$/)
+    assert.ok(
+      await p.evaluate(() =>
+        [localStorage, sessionStorage].every(
+          (store) => !/Lantern|Glow|Quizmaster|Glacier|Mountain/.test(JSON.stringify(store)),
+        ),
+      ),
+    )
+    assert.deepEqual(requests, [])
+    console.log(
+      'Offline custom round, private handoffs, scores and fresh rematch verified for',
+      count,
+      'active players',
+    )
+  } finally {
+    await p.close()
+  }
+}
 ;(async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   try {
@@ -275,6 +415,8 @@ async function runLocal(b, final) {
     if (!real) {
       await runLocal(b, false)
       await runLocal(b, true)
+      await runCustom(b, 3)
+      await runCustom(b, 12)
     }
     assert.deepEqual(errors, [])
   } finally {

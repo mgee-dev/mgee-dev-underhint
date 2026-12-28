@@ -16,3 +16,11 @@
 Chromium tests at 375 and 768 pixels passed name-only handoffs, outside taps, hiding, simulated visibility and freeze events, voting, results, rematch and reload. The tablet case includes a successful final guess. Role assertions use DOM text to ignore uppercase heading styles. Physical app switching and OS previews remain unverified. Handoffs rely on players respecting the displayed name.
 
 Full `npm run check` passed all 27 Node tests, 3/6/12-seat simulated online rounds and both local Chromium scenarios.
+
+## Custom Word · PR #3
+
+Branch `feature/custom-word-setter` targets `main`. Local Pass & Play defaults to Random. Custom uses a separate Game Master name outside the 3–12 active seats. Before each round the black handoff leads to a blank private form. Hiding clears the draft. Only the in-process local controller can supply a custom entry to the engine. The relay protocol and word bank are unchanged.
+
+Validation covers duplicate Game Master names, malformed inputs, and answer disclosure in hints and ordinary typed clues. Unicode comparison is scoped to custom entries. The shared-device trust model still applies. Players can reveal information by speaking or in discussion. No physical-device or public-relay testing in this revision.
+
+Full `npm run check` passed 32 Node tests, simulated online games at 3/6/12 seats, Random phone/tablet rounds and offline Custom rounds at 3 and 12 active players plus the Game Master. Checked role isolation, hint and clue validation, hidden votes, team scoring, final guess, empty rematch forms and a second word. The generated [module map](docs/map.md) is current.

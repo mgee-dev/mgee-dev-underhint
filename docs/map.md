@@ -5,7 +5,7 @@
 | [game/clues.js](../game/clues.js) | game/room.js, game/words.js |
 | [game/data.js](../game/data.js) |  |
 | [game/engine.js](../game/engine.js) | game/roles.js, game/room.js, game/words.js, game/clues.js, game/scoring.js |
-| [game/local.js](../game/local.js) | game/room.js, game/engine.js |
+| [game/local.js](../game/local.js) | game/room.js, game/engine.js, game/words.js |
 | [game/roles.js](../game/roles.js) |  |
 | [game/room.js](../game/room.js) | game/words.js |
 | [game/scoring.js](../game/scoring.js) | game/words.js |
@@ -17,7 +17,7 @@
 | [net/session.js](../net/session.js) | game/engine.js, game/room.js, net/crypto.js, net/pipe.js, net/wire.js, net/protocol.js |
 | [net/wire.js](../net/wire.js) | net/pipe.js |
 | [tests/game.test.js](../tests/game.test.js) | game/room.js, game/engine.js, game/words.js, game/roles.js, net/protocol.js, game/scoring.js |
-| [tests/local.test.js](../tests/local.test.js) | game/local.js |
+| [tests/local.test.js](../tests/local.test.js) | game/local.js, game/words.js |
 | [tests/network.test.js](../tests/network.test.js) | game/engine.js, game/room.js, net/crypto.js, net/wire.js, net/pipe.js, net/session.js, net/protocol.js |
 | [tests/public.js](../tests/public.js) | net/session.js |
 | [ui/components.js](../ui/components.js) | game/room.js |
