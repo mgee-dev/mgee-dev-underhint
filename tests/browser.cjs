@@ -267,6 +267,63 @@ async function runLocal(b, final) {
     await p.close()
   }
 }
+async function runCustom(b) {
+  const p = await b.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
+  const requests = []
+  p.on('request', r => { if (r.url().startsWith('https://ppng.io/')) requests.push(r.url()) })
+  p.on('pageerror', e => errors.push(e.message))
+  try {
+    await p.goto(url + 'local.html')
+    await p.selectOption('[name=count]', '3')
+    await p.selectOption('[name=source]', 'Custom')
+    await p.fill('[name=setter]', 'Quizmaster')
+    await p.selectOption('[name=mode]', 'Typed')
+    await p.selectOption('[name=final]', 'false')
+    await form(p, 'setup')
+    await p.getByRole('button', { name: 'Quizmaster', exact: true }).tap()
+    await p.fill('#custom-word [name=word]', 'Lantern')
+    await p.fill('#custom-word [name=hint]', 'Light')
+    await click(p, 'hide')
+    assert.equal(await p.locator('main input').count(), 0)
+    await click(p, 'reveal')
+    assert.equal(await p.locator('#custom-word [name=word]').inputValue(), '')
+    await p.fill('#custom-word [name=word]', 'Lantern')
+    await p.fill('#custom-word [name=hint]', 'Light')
+    await form(p, 'custom-word')
+    let spy
+    for (let i = 1; i <= 3; i++) {
+      assert.equal(await p.locator('main').innerText(), 'Player ' + i)
+      assert.equal(await p.locator('main input').count(), 0)
+      await click(p, 'reveal')
+      const imposter = await p.locator('.role h2').textContent() === 'Imposter'
+      assert.equal(await p.locator('.role strong').textContent(), imposter ? 'Light' : 'Lantern')
+      if (imposter) spy = 'Player ' + i
+      await click(p, 'confirm')
+    }
+    assert.ok(spy)
+    for (let i=0; i<3; i++) {
+      await click(p, 'reveal')
+      await form(p, 'clue', 'Clue ' + i)
+    }
+    await click(p, 'vote')
+    for (let i=0; i<3; i++) {
+      await click(p, 'reveal')
+      const voter = await p.locator('main h2').first().textContent()
+      assert.equal(await p.getByLabel('Quizmaster', {exact:true}).count(), 0)
+      await p.getByLabel(voter === spy ? ['Player 1','Player 2','Player 3'].find(n=>n!==spy) : spy, {exact:true}).check()
+      await form(p, 'vote')
+    }
+    await phase(p, 'Ordinary players win')
+    assert.equal(await p.getByText('Quizmaster', {exact:true}).count(), 0)
+    await click(p, 'rematch')
+    await p.getByRole('button', {name:'Quizmaster', exact:true}).tap()
+    assert.equal(await p.locator('#custom-word [name=word]').inputValue(), '')
+    assert.equal(await p.locator('#custom-word [name=hint]').inputValue(), '')
+    assert.deepEqual(requests, [])
+  } finally {
+    await p.close()
+  }
+}
 ;(async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   try {
@@ -275,6 +332,7 @@ async function runLocal(b, final) {
     if (!real) {
       await runLocal(b, false)
       await runLocal(b, true)
+      await runCustom(b)
     }
     assert.deepEqual(errors, [])
   } finally {
