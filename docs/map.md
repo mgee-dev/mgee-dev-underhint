@@ -18,17 +18,19 @@
 | [net/recovery.js](../net/recovery.js) | game/engine.js, net/wire.js |
 | [net/session.js](../net/session.js) | game/engine.js, game/room.js, net/crypto.js, net/pipe.js, net/wire.js, net/protocol.js |
 | [net/wire.js](../net/wire.js) | net/pipe.js |
-| [tests/browser.cjs](../tests/browser.cjs) | tests/modes.cjs |
+| [tests/browser.cjs](../tests/browser.cjs) | tests/presentation.cjs, tests/modes.cjs |
 | [tests/game.test.js](../tests/game.test.js) | game/room.js, game/engine.js, game/words.js, game/roles.js, net/protocol.js, game/scoring.js |
 | [tests/local.test.js](../tests/local.test.js) | game/local.js, game/words.js |
 | [tests/modes.cjs](../tests/modes.cjs) |  |
 | [tests/modes.test.js](../tests/modes.test.js) | game/content.js, game/modes.js, game/room.js, game/engine.js, game/local.js, game/words.js, net/protocol.js |
 | [tests/network.test.js](../tests/network.test.js) | game/engine.js, game/room.js, net/crypto.js, net/wire.js, net/pipe.js, net/session.js, net/protocol.js |
+| [tests/presentation.cjs](../tests/presentation.cjs) |  |
 | [tests/public.js](../tests/public.js) | net/session.js |
 | [tests/rotation.test.js](../tests/rotation.test.js) | game/local.js |
 | [ui/components.js](../ui/components.js) | game/modes.js, game/room.js |
-| [ui/local.js](../ui/local.js) | ui/mode.js, game/modes.js, game/local.js, game/room.js, ui/components.js, ui/screens.js, ui/settings.js |
-| [ui/main.js](../ui/main.js) | ui/mode.js, ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/session.js, net/recovery.js |
-| [ui/mode.js](../ui/mode.js) | game/modes.js, ui/components.js |
-| [ui/screens.js](../ui/screens.js) | ui/mode.js, game/modes.js, ui/components.js, game/scoring.js |
+| [ui/local.js](../ui/local.js) | ui/presentation.js, ui/mode.js, game/modes.js, game/local.js, game/room.js, ui/components.js, ui/screens.js, ui/settings.js |
+| [ui/main.js](../ui/main.js) | ui/presentation.js, game/modes.js, ui/mode.js, ui/screens.js, ui/components.js, ui/settings.js, game/room.js, net/session.js, net/recovery.js |
+| [ui/mode.js](../ui/mode.js) | ui/presentation.js, game/modes.js, ui/components.js |
+| [ui/presentation.js](../ui/presentation.js) |  |
+| [ui/screens.js](../ui/screens.js) | ui/mode.js, ui/presentation.js, game/modes.js, ui/components.js, game/scoring.js |
 | [ui/settings.js](../ui/settings.js) |  |

@@ -1,20 +1,19 @@
 # Development checkpoint
 
-## Game Mode Engine 2.0
+## Presentation Engine 2.0
 
-Branch `feature/game-mode-engine-2` starts from main after PR #7. See [rules](docs/rules.md), [architecture](docs/architecture.md), [security](docs/security.md) and [dependency map](docs/map.md).
+Branch `feature/presentation-engine-2` starts from main at `66f86fd` after PR #8. See [architecture](docs/architecture.md), [rules](docs/rules.md), [privacy limits](docs/security.md) and the [module map](docs/map.md).
 
-- `game/modes.js` defines Classic, Undercover, Odd Question, Double Deception, Last Standing and The Insider. Online and Pass & Play share one state machine, mode selector, card and result components. Standings are separate by mode.
-- The existing 1,040 words remain intact. `game/content.js` adds 40 reversible word pairs with common hints and 30 question pairs. The Game Master can supply custom prompts offline. Wording and answer compatibility still require human judgement.
-- Elimination keeps the original deal and active subset separate. One runoff precedes a random draw on repeated ties. An eliminated online host spectates and timed transitions continue. Unlimited discussion becomes 60 seconds in that case. Each match scores once and only a completed match advances the Game Master.
-- Wire and checkpoints use version 2. Incompatible sessions are rejected with a message. Finish older rooms before updating, refresh every client and create a fresh room. Full 16-character invitations remain valid between compatible builds. No deployment or new dependencies.
+- The six mode insignia open rules and preselected setup paths. Online and Pass & Play share native radio controls, contextual settings, private cards, the newest-first clue board, private ballots, elimination history, results and per-mode standings.
+- `ui/presentation.js` uses incoming DOM only. Role timing is constant, neutral cards use the same markup and black handovers skip motion entirely. Results are skippable and controls remain live. Reduced motion works through the device or game setting.
+- No engine, data, protocol, recovery, encryption or dependency changes. Protocol 2 retains compatible 12- and 16-character invitations. No deployment.
 
 ## Verification
 
-- `npm run check` passed. The full Chromium suite covers Classic 3-, 6- and 12-seat simulations, legacy code handling, mobile/tablet handoffs and all new modes online and offline through results and rematch. Double Deception reloads all seats after an elimination.
-- Final Node run passed 62 tests. Coverage includes hidden data, simultaneous reveal, eligibility, wins and losses, runoffs, scoring, recovery, incompatible peers and resource bounds. A 12-player Last Standing stress case completed ten eliminations with long clues and full chat below 60 KiB per view.
-- Extra checks passed 48 offline Random matches at minimum and maximum sizes. Repeated mode tests identified an overlapping word pair. Replacing Pen with Marker and adding a containment check passed 30 consecutive runs.
+- `npm run check` passed and regenerated the import map. All 62 Node tests and the Chromium suite passed. Browser coverage includes 3-, 6- and 12-seat simulations, legacy codes, reload during play, post-elimination recovery, departure, private handovers, custom content, rotation, results and rematches across the six modes.
+- `tests/presentation.cjs` checks 320, 390, 768 and 1366 px widths, keyboard selection, neutral cards, disabled voting before selection, result skipping and reduced motion. For nine synthetic screenshots run `UNDERHINT_SHOTS=artifacts/screens npm run browser`. These captures contain no live rooms.
+- Extra local stress run passed 18 full Custom matches with 13 participants across all six modes at 320, 768 and 1366 px. Long names and larger text at 320 px passed overflow, handover and ballot checks. A headless Chromium sample of 100 same-stage discussion renders with 12 seats, 24 clues and up to 40 messages measured 7 ms median and 12.9 ms p95 including layout. This excludes network and paint.
 
 ## Remaining checks
 
-Online browser tests use a simulated relay. Live relay, physical devices, Safari and Firefox remain unverified for this revision. Test latency and game balance with real groups before broad release. Run `npm run check` to regenerate the map and repeat automated checks.
+The online browser suite uses an in-memory relay. Live relay, physical keyboards and devices, Firefox and Safari remain unverified for this revision. Review the screenshots and try a real group game before release.
