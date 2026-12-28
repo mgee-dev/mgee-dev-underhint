@@ -11,4 +11,8 @@
 
 ## Pass & Play branch
 
-Added a separate one-device mode for 3–12 players using the existing game engine and word bank. Local handoffs, private roles and votes, typed or spoken clues, simultaneous submissions, discussion, optional final guesses, scores and rematches require no relay. Local state is memory-only and rounds are untimed. Added local engine tests; execute npm test and browser verification before release. Online transport is unchanged.
+[PR #2](https://github.com/mgee-dev/mgee-dev-underhint/pull/2) adds a local, untimed mode for 3–12 players. Each private turn replaces the previous content with a black screen and one button showing the next name. Tapping the name reveals the turn. Hide, visibility loss and page freeze restore the cover. Shared discussion and results remain public. No local round is saved or relayed.
+
+Chromium tests at 375 and 768 pixels passed name-only handoffs, outside taps, hiding, simulated visibility and freeze events, voting, results, rematch and reload. The tablet case includes a successful final guess. Role assertions use DOM text to ignore uppercase heading styles. Physical app switching and OS previews remain unverified. Handoffs rely on players respecting the displayed name.
+
+Full `npm run check` passed all 27 Node tests, 3/6/12-seat simulated online rounds and both local Chromium scenarios.

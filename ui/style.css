@@ -838,3 +838,30 @@ td:nth-child(2) {
 @media (max-width: 420px) {
   .local-panel .grid { grid-template-columns: 1fr; }
 }
+
+/* Only the named player's button is visible or focusable during a handoff. */
+html.local-handoff,
+.local-handoff body {
+  background: #000;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.local-handoff header,
+.local-handoff footer {
+  display: none;
+}
+.local-handoff main {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100dvh;
+  padding: 24px;
+}
+.local-handoff button {
+  min-width: min(220px, 100%);
+  max-width: 100%;
+  min-height: 72px;
+  padding: 18px 28px;
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  touch-action: manipulation;
+}

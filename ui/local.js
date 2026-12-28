@@ -22,9 +22,14 @@ function names() {
     field('p'+i, 'Player '+(i+1), 18, 'Nickname', old[i] ?? 'Player '+(i+1))
   ).join('')
 }
+function setHandoff(covered) {
+  document.documentElement.classList.toggle('local-handoff', covered)
+  document.querySelector('meta[name="theme-color"]').content = covered ? '#000000' : '#111110'
+}
 function setup() {
+  setHandoff(false)
   game = null
-  main.innerHTML = panel('<small class="accent">One device</small><h2>Pass &amp; Play</h2><p>Gather 3–12 players. Pass the device when prompted; only the named player should look at the screen. No internet connection is needed during a loaded game.</p><form id="setup">' +
+  main.innerHTML = panel('<small class="accent">One device</small><h2>Pass &amp; Play</h2><p>Gather 3–12 players. Pass the device to the player named on the black screen. Tap your name only when everyone else is looking away. No internet connection is needed during a loaded game.</p><form id="setup">' +
     select('count','Players',options.capacity,5) + '<div id="names" class="grid"></div><div class="grid">' +
     select('category','Category',options.category,'Random') +
     select('imposters','Imposters',options.imposters,1) +
@@ -47,8 +52,11 @@ function board(v) {
 function render() {
   if (!game) return setup()
   const v = game.view()
+  setHandoff(v.handoff)
   if (v.handoff) {
-    main.innerHTML = panel('<small class="accent">Round ' + v.round + ' · ' + esc(v.phase) + '</small><h2>Pass the device</h2><p>Give the phone or tablet to</p><div class="role"><strong>' + esc(v.name) + '</strong></div><p>Everyone else, look away.</p>' + btn('reveal','I am ready — show my screen','eye','primary') + btn('quit','End local game','','plain'))
+    // Remove the previous private screen from the DOM before passing the device.
+    main.innerHTML = btn('reveal', esc(v.name), 'lock', 'primary')
+    window.scrollTo(0, 0)
     return
   }
   const heading = '<small class="accent">Round ' + v.round + ' · ' + esc(v.phase) + '</small>'
@@ -124,8 +132,14 @@ main.addEventListener('click', e => {
 })
 // Cover private content when the device is backgrounded, and discard the
 // in-memory game on navigation so the back button cannot reopen a role.
+function coverPrivateTurn() {
+  if (!game || !main.querySelector('[data-do="hide"]')) return
+  game.hide()
+  render()
+}
 document.addEventListener('visibilitychange', () => {
-  if(document.hidden && game) { game.hide(); render() }
+  if (document.hidden) coverPrivateTurn()
 })
+document.addEventListener('freeze', coverPrivateTurn)
 window.addEventListener('pagehide', () => { game = null; setup() })
 setup()
