@@ -532,6 +532,7 @@ async function runCustom(b, count) {
       await runCustom(b, 12)
       await party.local(b, url, errors)
       await require('./presentation.cjs')(b,url)
+      await require('./gameplay.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
       await require('./modes.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
     }
     assert.deepEqual(errors, [])

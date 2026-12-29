@@ -4,7 +4,7 @@
 
 All six games work online and on one device. Choose 3–12 active players, or 6–12 for Double Deception. The ordinary side must strictly outnumber the opposition at the start. Online, all players must be connected and ready. The host may remove guests or change settings in the lobby. Nobody can join mid-match.
 
-Pass & Play is untimed. Custom games require one additional Game Master. The first is drawn randomly or selected by name. Only a completed Custom match advances the rotation. The next Game Master sits out the next Custom match and its mode ballot. Removing a participant takes them out of the rotation. New players join the unserved queue. Random content pauses the queue. The Game Master supplies the prompts, sits out all phases and keeps their existing score. Private turns start behind a black screen. Tap only your own name.
+Pass & Play is untimed. Custom games require one additional Game Master. The first is drawn randomly or selected by name. Only a completed Custom match advances the rotation. The next Game Master sits out the next Custom match and its mode ballot. Removing a participant takes them out of the rotation. With Ordered or Shuffled rotation, new players join the unserved queue. Ordered follows the roster from the chosen start. Shuffled draws a new order once per cycle and avoids repeating the last master at the boundary. Independent random gives each participant equal odds for every new selection, including the last master. It can repeat. Random content pauses the queue. The Game Master supplies the prompts, sits out all phases and keeps their existing score. Private turns start behind a black screen. Tap only your own name.
 
 ## Between matches
 
@@ -14,7 +14,19 @@ The host or local group chooses the method for the next game. Manual selects dir
 
 The game with the most votes wins. Equal leaders have equal chances in a random draw. Online, the ballot closes once all votes arrive or after 45 seconds. If no votes arrive, all offered games are tied. A reconnecting player can still vote before the deadline if their vote has not already been accepted. Missing voters do not delay the next lobby beyond the deadline. Pass & Play waits for every eligible player without a timer.
 
+## Roles, clues and hints
+
+- **Balanced** is the default. In consecutive matches of the same mode, previous opponents have half the selection weight of other eligible seats.
+- **Pure Random** gives every eligible seat equal odds, regardless of previous roles.
+- **Adaptive** compares each participant’s recent opposition count with their expected count given the team sizes when they played. It uses up to ten completed matches across modes. Game Master appearances and missed games do not count. Weights stay between 4 and 12, so anyone can still draw an opposing role.
+- **Fixed** keeps the opening shuffle. **Randomised** reshuffles the survivors after every pass. **Rotating** moves the previous starter to the end and skips eliminated players. Everyone gets one turn per pass. Simultaneous online submissions require no turn order.
+- **Standard** uses existing related hints. **Easy** describes a common trait. **Hard** uses a looser association. The latter two use curated sets in Animals, Food and Countries, including through Random. Each curated clue fits multiple words. **Blind** gives imposters no hint. The Insider always needs a group hint. Category-only, paired prompts, questions and Game Master entries retain their own rules.
+- **Anonymous** is optional for simultaneous typed clues or answers. The board shows no authors or per-player submission progress. Everyone sees the same shuffled list when the pass closes. Writing style can still identify a player. The host can inspect incoming clues.
+- **Quick spoken turns** in Pass & Play keeps private role reveals, then shows a public speaking order. Advance after each clue aloud. For a reminder, choose the active player and pass privately. That player taps their name and returns to the shared order afterward. Decisions and votes still have private handovers.
+
 ## Which game to play
+
+These descriptions use the default tie rules. An alternative rule resolves a tied accusation before the mode checks the winner.
 
 ### Classic
 
@@ -28,7 +40,7 @@ Everyone sees a word on the same neutral card. Most players have one word and th
 
 ### Odd Question
 
-Answer your private question in up to 80 characters. One minority group has a different question with a similar answer format. The cards never identify groups. There is one simultaneous typed submission, with no extra clue passes. Until everyone answers or the online deadline expires, only submission status is public. Then compare the answers with the majority question. A unique top vote for anyone assigned the other question wins for the majority. Otherwise the minority wins. Both questions are revealed at results.
+Answer your private question in up to 80 characters. One minority group has a different question with a similar answer format. The cards never identify groups. There is one simultaneous typed submission, with no extra clue passes. Until everyone answers or the online deadline expires, answers stay hidden. Then compare the answers with the majority question. A unique top vote for anyone assigned the other question wins for the majority. Otherwise the minority wins. Both questions are revealed at results.
 
 ### Double Deception
 
@@ -46,17 +58,30 @@ One Insider knows the word and their role. Everyone else sees the same related h
 
 ## Clues, discussion and voting
 
-- Except in Odd Question, give two initial rounds of clues. The same word, hint, roles and shuffled order remain throughout. In sequential play, earlier clues are visible. Type up to 48 characters, confirm a spoken clue in Spoken or Mixed, or skip. Simultaneous play requires typing and conceals the current pass until it closes.
+- Except in Odd Question, give two initial rounds of clues. The same word, hint and roles remain throughout. In sequential play, earlier clues are visible. Type up to 48 characters, confirm a spoken clue in Spoken or Mixed, or skip. Simultaneous play requires typing and conceals the current pass until it closes.
 - Give indirect clues. The game checks the word on your own card, including accepted bank aliases for exact answers. It also checks for embedded custom answers and paired words. It cannot catch every revealing phrase or anything said aloud.
 - Online, confirm your private role within 30 seconds. Clue deadlines apply per sequential turn or to the whole simultaneous pass. Choose 15, 30, 60 seconds or unlimited. An offline player's unresolved clue or answer is skipped after 30 seconds offline or at the deadline, whichever comes first.
-- Discuss aloud or in the shared chat. After each eligible pass the host or local group can add another pass or start voting. Timed discussions open voting on expiry. Extra rounds preserve earlier clues while space remains for another full pass.
+- With **Host** control, discuss aloud or in the shared chat. After each eligible pass the host or local group can add another pass or start voting. Timed discussions open voting on expiry. Extra rounds preserve earlier clues while space remains for another full pass.
+- With **Democratic** control, each active seat privately chooses Another clue round or Start voting once. Online the decision closes when everyone has chosen or after 15, 30, 45 (default), 60, 90 or 120 seconds. Only submitted choices count. Another pass needs more than half. Ties, no choices and a full board start voting. Locally, choose Decide privately to begin untimed handovers. This decision is separate from the between-match mode ballot.
+- With **Automatic** control, voting starts directly after the chosen 2–5 passes, or sooner if the board is full after the mandatory two. Each subsequent elimination needs one survivor pass. Odd Question always uses one answer and Host discussion.
 - Vote privately for another active player. Missing votes abstain. Offline players remain eligible until eliminated. The host can clear abandoned seats between games.
+
+## Tied accusations
+
+| Setting | Consequence |
+|---|---|
+| Mode default | In the two elimination modes hold one runoff. In the other four modes the opposing side wins. |
+| Runoff | Vote once more among tied leaders. A second tie triggers a uniform draw among the new leaders. |
+| Random draw | Immediately draw uniformly among tied leaders. |
+| Another pass | Accuse nobody, give one more pass and vote again directly. A second tie or insufficient board space triggers a draw. Unavailable for Odd Question. |
+
+With no votes all eligible candidates are tied. A replacement ballot supersedes the previous ballot for scoring. Each new elimination starts with a fresh retry allowance. A draw resolves the accusation. The mode’s win rules and Classic final guess still apply.
 
 ## Elimination rounds
 
-Last Standing and Double Deception use a runoff if the lead is tied. All survivors vote again, choosing only among the tied leaders. With no votes, everyone is a candidate. A repeated tie is decided by a uniform random draw among the new leaders, or all runoff candidates if nobody voted. The elimination list marks a draw.
+By default, Last Standing and Double Deception use a runoff if the lead is tied. All survivors vote again, choosing only among the tied leaders. With no votes, everyone is a candidate. A repeated tie is decided by a uniform random draw among the new leaders, or all runoff candidates if nobody voted. The elimination list marks a draw.
 
-Eliminated players spectate. They cannot give clues, send chat messages, vote or control discussion. If the online host is eliminated, discussion advances on its timer and an unlimited timer becomes 60 seconds. If neither side has won, survivors give one more compulsory clue pass before discussion and the next vote. No scores, new cards or Game Master changes occur between eliminations.
+Eliminated players spectate. They cannot give clues, send chat messages, vote or control discussion. If the online host is eliminated under Host control, discussion advances on its timer and an unlimited timer becomes 60 seconds. If neither side has won, survivors give one more compulsory clue pass before discussion and the next vote. No scores, new cards or Game Master changes occur between eliminations.
 
 ## Custom prompts
 
@@ -70,4 +95,4 @@ Each mode keeps its own counters. Party standings add them across modes. Win rat
 
 Casual parties have no match target. Tournaments accept 1–999 matches and lock their length when the first match starts. Only total wins determine the champion. This gives the same credit to every mode, regardless of the number of elimination rounds or the availability of a final guess. Correct votes, steals, win rate and participation are descriptive statistics. An equal highest total produces joint champions. Final standings close the competition.
 
-Rematches deal fresh cards, reinstate eliminated players and preserve identities. Built-in pools avoid repeating entries until exhausted. Previous opponents have half weight when replaying the same mode.
+Rematches deal fresh cards, reinstate eliminated players and preserve identities. Built-in pools avoid repeating entries until exhausted. The selected role assignment method applies to the new active roster.

@@ -14,13 +14,36 @@ export function shuffle(ids) {
   }
   return copy
 }
-// A soft preference keeps consecutive imposters possible, so a past role is no alibi.
-export function assign(ids, count, previous = []) {
-  const pool = [...ids]
-  return Array.from({ length: count }, () => {
-    const weighted = pool.flatMap((id) => (previous.includes(id) ? [id] : [id, id]))
-    const id = weighted[random(weighted.length)]
-    pool.splice(pool.indexOf(id), 1)
-    return id
+
+// Each eligible appearance contributes expected opposition share minus actual
+// assignment. Sitting out or joining late contributes nothing. Keep odds positive.
+export function roleWeights(ids, method, previous = [], records = []) {
+  return ids.map((id) => {
+    if (method === 'Pure Random') return 1
+    if (method === 'Balanced') return previous.includes(id) ? 1 : 2
+    let deficit = 0
+    for (const { players } of records.slice(0, 10)) {
+      const player = players.find((p) => p.id === id)
+      if (!player) continue
+      const opposed = (p) => !['Ordinary', 'Group'].includes(p.role)
+      deficit += players.filter(opposed).length / players.length - Number(opposed(player))
+    }
+    return Math.max(4, Math.min(12, 8 + Math.round(2 * deficit)))
   })
+}
+export function assign(ids, count, previous = [], method = 'Balanced', records = []) {
+  const weights = roleWeights(ids, method, previous, records)
+  return Array.from({ length: count }, () => {
+    let ticket = random(weights.reduce((a, b) => a + b, 0))
+    const i = weights.findIndex((weight) => (ticket -= weight) < 0)
+    weights[i] = 0
+    return ids[i]
+  })
+}
+export function nextOrder(active, previous, style) {
+  if (!previous) return [...active]
+  if (style === 'Randomised') return shuffle(active)
+  if (style === 'Rotating')
+    return [...previous.slice(1), previous[0]].filter((id) => active.includes(id))
+  return [...active]
 }

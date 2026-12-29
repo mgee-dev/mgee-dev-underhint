@@ -47,28 +47,41 @@ const labels = {
   category: 'Category',
   hint: 'Imposter hint',
   mode: 'Communication',
-  system: 'Clue order',
+  system: 'Submission format',
+  assignment: 'Role assignment',
+  order: 'Clue order',
+  control: 'Discussion control',
+  decisionTime: 'Decision deadline',
+  autoRounds: 'Clue rounds',
+  anonymous: 'Anonymous clues',
+  difficulty: 'Hint difficulty',
+  quick: 'Quick spoken turns',
+  tie: 'Tied votes',
   clueTime: 'Clue timer',
   discussion: 'Discussion',
   voting: 'Voting timer',
   final: 'Final guess',
 }
 export const config = (s) =>
+  '<label>Gameplay preset<select name="preset"><option>Custom</option><option>Classic Party</option><option>Quick Play</option><option>Strategic</option><option>Competitive</option></select></label>' +
   [
-    ['Players', ['capacity', 'imposters', 'undercover']],
-    ['Play', ['category', 'hint', 'mode', 'system', 'final']],
-    ['Timers', ['clueTime', 'discussion', 'voting']],
+    ['Players', ['capacity', 'imposters', 'undercover', 'assignment']],
+    ['Prompts', ['category', 'hint', 'difficulty']],
+    ['Clues', ['mode', 'system', 'order', 'anonymous', 'quick']],
+    ['Discussion & voting', ['control', 'autoRounds', 'tie', 'final']],
+    ['Timers', ['clueTime', 'discussion', 'decisionTime', 'voting']],
   ]
     .map(
       ([title, keys]) =>
         `<fieldset class="group"><legend>${title}</legend><div class="grid">${keys
           .map(
             (key) =>
-              `<label>${labels[key]}<select name="${key}">${options[key].map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v}</option>`).join('')}</select></label>`,
+              `<label>${labels[key]}<select name="${key}">${options[key].map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime', 'decisionTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v === 'Randomised' ? 'Randomised · Recommended' : v}</option>`).join('')}</select></label>`,
           )
           .join('')}</div></fieldset>`,
     )
-    .join('') + '<small class="flow-note"></small>'
+    .join('') +
+  '<small class="flow-note"></small><small class="rule-note" aria-live="polite"></small>'
 export const readConfig = (form) => ({
   ...Object.fromEntries(
     Object.entries(options).map(([key, values]) => [
@@ -85,7 +98,7 @@ ${Object.entries(modes)
   .map(([k, m]) => `<p><b>${k}</b> · ${m.description} ${m.win}</p>`)
   .join(
     '',
-  )}<p>Elimination ties get one runoff. A repeated tie is settled by a random draw.</p><h3>Classic</h3><ol><li><b>Check your role</b><p>Ordinary players share a secret word. Imposters get a hint or nothing at all. Blend in without giving the word away.</p></li>
-<li><b>Give clues</b><p>Give two rounds of clues. During discussion the host can add another round or start voting. The word and roles stay the same. For Penguin, try “Tuxedo”. Take turns or submit together. Type your clue, or confirm you spoke aloud when allowed. No microphone needed.</p></li>
-<li><b>Discuss and vote</b><p>Compare clues in chat or in person. Vote privately for one other player. A unique top vote for any imposter catches their team. Ties, no votes and false accusations favor imposters.</p></li>
+  )}<p>By default, elimination ties get one runoff. A repeated tie is settled by a random draw.</p><h3>Classic</h3><ol><li><b>Check your role</b><p>Ordinary players share a secret word. Imposters get a hint or nothing at all. Blend in without giving the word away.</p></li>
+<li><b>Give clues</b><p>Give two rounds of clues. By default the host can add another round or start voting. Democratic uses a private majority with ties starting voting. Automatic opens voting after the chosen number of passes. The word and roles stay the same. For Penguin, try “Tuxedo”. Take turns or submit together. Type your clue, or confirm you spoke aloud when allowed. No microphone needed.</p></li>
+<li><b>Discuss and vote</b><p>Compare clues in chat or in person. Vote privately for one other player. A unique top vote for any imposter catches their team. By default, ties, no votes and false accusations favor imposters. Check the lobby for alternative tie rules.</p></li>
 <li><b>One last chance</b><p>If enabled, the caught imposter has 30 seconds to guess correctly and steal the win. Otherwise ordinary players win. Each winning teammate earns one win. Correct votes then steals break ranking ties.</p></li></ol>`

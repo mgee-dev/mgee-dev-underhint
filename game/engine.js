@@ -9,7 +9,7 @@ import {
   resetReady,
 } from './party.js'
 import { partyView, recordMatch, finished } from './standings.js'
-import { random } from './roles.js'
+import { random, shuffle, nextOrder } from './roles.js'
 import { check, clean, validate, remove } from './room.js'
 import { rules, minimum, deal } from './modes.js'
 import { clue, shareClues } from './clues.js'
@@ -23,7 +23,7 @@ function phase(s, name, seconds, now, wait = []) {
 }
 function start(s, now, localEntry) {
   check(!finished(s.party), 'Tournament complete.')
-  validate(s.settings, s.players.length)
+  validate(s.settings, s.players.length, !!s.localController, !!s.master)
   const ids = s.players.map((p) => p.id)
   check(
     ids.length >= minimum(s.settings),
@@ -68,16 +68,36 @@ export function restoreRounds(s, now = Date.now()) {
 function nextPass(s, now) {
   if (s.pass >= rules(s).passes) {
     check(s.clues.length === s.pass && s.clues.at(-1).length === s.active.length)
+    if (s.retryPass) return vote(s, now)
+    if (s.settings.control === 'Automatic') {
+      if (s.pass < s.settings.autoRounds && canExtend(s)) return beginPass(s, now)
+      return vote(s, now)
+    }
+    if (s.settings.control === 'Democratic') {
+      if (!canExtend(s)) return vote(s, now)
+      s.decisions = {}
+      return phase(s, 'Discussion', s.localController ? 0 : s.settings.decisionTime, now, [
+        ...s.active,
+      ])
+    }
     const timer =
       s.settings.discussion || (!s.localController && !s.active.includes('host') ? 60 : 0)
     return phase(s, 'Discussion', timer, now)
   }
   beginPass(s, now)
 }
+function resolveDecisions(s, now) {
+  const choices = Object.values(s.decisions)
+  delete s.decisions
+  if (choices.filter((x) => x === 'another').length * 2 > choices.length && canExtend(s))
+    beginPass(s, now)
+  else vote(s, now)
+}
 function beginPass(s, now) {
   s.pass++
   s.clues.push([])
-  s.remaining = [...s.active]
+  s.turns = nextOrder(s.active, s.turns, s.settings.order)
+  s.remaining = [...s.turns]
   nextTurn(s, now)
 }
 function nextTurn(s, now) {
@@ -87,7 +107,13 @@ function nextTurn(s, now) {
 function submit(s, id, text, now) {
   s.clues.at(-1).push({ id, text })
   s.wait = s.wait.filter((x) => x !== id)
-  if (!s.wait.length) s.remaining.length ? nextTurn(s, now) : nextPass(s, now)
+  if (s.wait.length) return
+  if (s.remaining.length) return nextTurn(s, now)
+  // Shuffle once, independent of both turn order and arrival order. Discard
+  // author IDs permanently before exposing this pass to any participant.
+  if (s.settings.anonymous)
+    s.clues[s.pass - 1] = shuffle(s.clues.at(-1).map(({ text }) => ({ text })))
+  nextPass(s, now)
 }
 function finish(s, now, guess) {
   check(s.party.completed === s.round - 1)
@@ -98,12 +124,21 @@ function finish(s, now, guess) {
 function count(s, now) {
   const m = rules(s)
   let top = leaders(s.votes)
-  if (m.elimination && top.length !== 1) {
-    if (!s.runoff) return vote(s, now, top.length ? top : s.active)
+  const policy =
+    s.settings.tie === 'Mode default' ? (m.elimination ? 'Runoff' : 'Escape') : s.settings.tie
+  if (top.length !== 1 && policy !== 'Escape') {
+    if (policy === 'Another pass' && !s.retryPass && canExtend(s)) {
+      s.votes = {}
+      s.candidates = []
+      s.retryPass = true
+      return beginPass(s, now)
+    }
+    if (policy === 'Runoff' && !s.runoff) return vote(s, now, top.length ? top : s.active)
     if (!top.length) top = s.candidates
     top = [top[random(top.length)]]
     s.drawn = true
   }
+  delete s.retryPass
   s.accused = top.length === 1 ? top[0] : null
   for (const [id, target] of Object.entries(s.votes))
     if (s.spies.includes(target) && !s.correct.includes(id)) s.correct.push(id)
@@ -144,7 +179,7 @@ export function tick(s, now = Date.now()) {
   } else if (!due) return false
   else if (s.phase === 'Mode vote') resolvePoll(s)
   else if (s.phase === 'Role') nextPass(s, now)
-  else if (s.phase === 'Discussion') vote(s, now)
+  else if (s.phase === 'Discussion') s.decisions ? resolveDecisions(s, now) : vote(s, now)
   else if (s.phase === 'Voting') count(s, now)
   else if (s.phase === 'Final guess') finish(s, now)
   else return false
@@ -220,13 +255,22 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
       s.chat.push({ id, text: clean(v, 200) })
       while (s.chat.length > 40 || bytes(s.chat) > 18 * 1024) s.chat.shift()
       break
+    case 'Discussion/decision':
+      check(
+        s.decisions && s.wait.includes(id) && (v === 'another' || v === 'vote'),
+        'Choose once during discussion.',
+      )
+      s.decisions[id] = v
+      s.wait = s.wait.filter((x) => x !== id)
+      if (!s.wait.length) resolveDecisions(s, now)
+      break
     case 'Discussion/another':
-      check(host && (s.localController || s.active.includes(id)))
+      check(s.settings.control === 'Host' && host && (s.localController || s.active.includes(id)))
       check(canExtend(s), 'The clue board is full. Start voting.')
       beginPass(s, now)
       break
     case 'Discussion/end':
-      check(host && (s.localController || s.active.includes(id)))
+      check(s.settings.control === 'Host' && host && (s.localController || s.active.includes(id)))
       vote(s, now)
       break
     case 'Voting/vote':
@@ -301,7 +345,11 @@ export function project(s, id) {
     view.runoff = s.runoff
   }
   if (m.pool === 'questions' && !['Role', 'Clues'].includes(phase)) view.majority = s.entry.word
-  view.wait = [...s.wait]
+  const privateWait = !!s.decisions || (phase === 'Clues' && settings.anonymous)
+  view.wait = privateWait ? s.wait.filter((x) => x === id) : [...s.wait]
+  if (s.decisions) view.decided = s.active.length - s.wait.length
+  if (phase === 'Clues' && !settings.anonymous) view.turns = s.turns
+  if (s.retryPass) view.retryPass = true
   view.order = s.order
   view.pass = s.pass
   if (phase === 'Discussion') view.canExtend = canExtend(s)
@@ -317,6 +365,7 @@ export function project(s, id) {
       votes: s.votes,
       voters: s.voters,
       accused: s.accused,
+      drawn: !!s.drawn,
       guess: s.guess,
       steal: s.steal,
       spyWin: s.spyWin,

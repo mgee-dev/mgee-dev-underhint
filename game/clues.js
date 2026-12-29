@@ -39,6 +39,10 @@ export function clue(s, id, value) {
   return text
 }
 export function shareClues(s) {
+  if (s.settings.anonymous)
+    return s.clues.map((pass, i) =>
+      s.phase === 'Clues' && i === s.pass - 1 ? [] : pass.map(({ text }) => ({ text })),
+    )
   return s.clues.map((pass, index) =>
     pass.map((c) => {
       if (s.phase === 'Clues' && s.settings.system === 'Simultaneous' && index === s.pass - 1)

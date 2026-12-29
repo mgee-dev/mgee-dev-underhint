@@ -1,3 +1,4 @@
+import { rotationPicker, gameSummary } from './gameplay.js'
 import { modes, minimum } from '../game/modes.js'
 import { available, headcount } from '../game/party.js'
 import { columns } from '../game/standings.js'
@@ -144,8 +145,10 @@ export function localLobby(v) {
     <form id="add">${field('name', 'Add participant', 18, 'Nickname')}${submit('Add', 'plus')}</form></section>
     <section class="panel"><h3>Match settings</h3><div class="mode-info">${summary(modes[v.settings.variant])}</div>
     <label>Word Source<select name="partySource"><option>Random</option><option ${master ? 'selected' : ''}>Custom</option></select></label>
+    ${master ? rotationPicker(v.party.rotation, 'partyRotation') : ''}
     ${v.party.first ? `<label>First Game Master<select name="partyFirst">${v.players.map((p) => `<option value="${p.id}" ${p === master ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
     <small>${headcount(v)} active players${master ? ' · ' + esc(master.name) + ' sets the prompts' : ''}</small>
+    ${gameSummary(v.settings, true, !!master)}
     ${btn('match-settings', 'Advanced settings', 'gear')}
     ${needed > 0 ? '<p>Need ' + needed + ' more active player' + (needed === 1 ? '' : 's') + '.</p>' : ''}
     ${btn('begin', master ? 'Pass to Game Master' : 'Start game', 'enter', 'primary', needed > 0)}</section>
