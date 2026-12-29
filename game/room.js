@@ -1,4 +1,5 @@
-import { modes, minimum } from './modes.js'
+import { archive, newParty, maxMembers, finished } from './standings.js'
+import { modes, minimum, fitRoles } from './modes.js'
 import { categories } from './words.js'
 export const defaults = {
   variant: 'Classic',
@@ -72,11 +73,14 @@ export function player(id, name) {
     imposter: 0,
     correct: 0,
     steals: 0,
+    masters: 0,
   }
 }
 export function add(s, id, name) {
   check(s.phase === 'Lobby', 'A round is in progress.')
+  check(!finished(s.party), 'Tournament complete.')
   check(s.players.length < s.settings.capacity, 'Room full.')
+  check(s.players.length + s.party.departed.length < maxMembers, 'Party roster limit reached.')
   const seat = player(id, name)
   check(
     !s.players.some((p) => p.id === id || p.name.toLowerCase() === seat.name.toLowerCase()),
@@ -88,6 +92,7 @@ export function add(s, id, name) {
 export function emptyRoom(settings) {
   validate(settings, 1)
   return {
+    party: newParty(),
     settings,
     players: [],
     phase: 'Lobby',
@@ -106,7 +111,17 @@ export function room(name, settings = defaults) {
 }
 export function remove(s, id) {
   check(id !== 'host' && s.players.some((p) => p.id === id))
+  check(s.phase === 'Lobby' && !finished(s.party))
+  archive(
+    s,
+    s.players.find((p) => p.id === id),
+  )
   s.players = s.players.filter((p) => p.id !== id)
+  if (s.round && minimum(s.settings) > s.players.length) {
+    s.settings = fitRoles(s.settings, s.players.length)
+    for (const p of s.players) p.ready = p.id === 'host'
+    s.stage++
+  }
   delete s.seen[id]
   s.rev++
 }

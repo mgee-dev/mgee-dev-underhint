@@ -19,11 +19,10 @@ export function syncMode(form) {
   const f = form.elements,
     m = modes[f.variant.value]
   const custom = f.source?.value === 'Custom'
+  const extra = Number(custom && form.id !== 'match-settings')
   const capacity = f.capacity ?? f.count
-  for (const option of capacity.options)
-    option.disabled = Number(option.value) < m.min + Number(custom)
-  if (Number(capacity.value) < m.min + Number(custom))
-    capacity.value = String(m.min + Number(custom))
+  for (const option of capacity.options) option.disabled = Number(option.value) < m.min + extra
+  if (Number(capacity.value) < m.min + extra) capacity.value = String(m.min + extra)
   if (form.dataset.mode !== f.variant.value) {
     form.dataset.mode = f.variant.value
     form.querySelector('.mode-info').innerHTML = summary(m)
@@ -43,7 +42,7 @@ export function syncMode(form) {
   form.querySelector('.flow-note').textContent = odd
     ? 'One private typed answer each. Answers are revealed together.'
     : 'Give at least two rounds of clues. Simultaneous clues must be typed.'
-  const limit = Math.floor((Number(capacity.value) - Number(custom) - 1) / 2)
+  const limit = Math.floor((Number(capacity.value) - extra - 1) / 2)
   const double = m.pool === 'trios'
   for (const [select, max] of [
     [f.imposters, limit - Number(double)],
@@ -129,7 +128,8 @@ export function ballot(v, local = false) {
   ${voting ? `<form id="vote"><small>Choose privately. Locking your vote is final.</small><div class="ballot">${choices}</div>${submit(local ? 'Lock vote &amp; pass' : 'Lock vote', 'lock', true)}</form>` : `<p role="status" class="notice confirmed">${icon('check')}Your vote is locked</p>`}`
 }
 export function enableVote(form) {
-  if (form?.id === 'vote') form.querySelector('button').disabled = !form.elements.text.value
+  if (['vote', 'modeVote'].includes(form?.id))
+    form.querySelector('button').disabled = !form.elements.text.value
 }
 
 export function reveal(v, actions) {

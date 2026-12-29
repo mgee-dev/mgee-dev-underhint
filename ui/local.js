@@ -1,3 +1,17 @@
+import {
+  format,
+  lengthOf,
+  chooser,
+  readChoice,
+  partyChange,
+  localLobby,
+  localSettings,
+  poll,
+  champion,
+  progress,
+  recap,
+  overall,
+} from './party.js'
 import { present, skipMotion, badge } from './presentation.js'
 import {
   picker,
@@ -13,10 +27,11 @@ import {
 import { modes } from '../game/modes.js'
 import { localGame } from '../game/local.js'
 import { options } from '../game/room.js'
-import { esc, button as btn, submit, field, icon } from './components.js'
+import { esc, button as btn, submit, field, icon, readConfig, symbol } from './components.js'
 import { role, scores, notebook } from './screens.js'
 import { load, applyPrefs } from './settings.js'
 
+const dialog = document.querySelector('dialog')
 const main = document.querySelector('main')
 applyPrefs(load())
 let game, selectedMode, lastPublic
@@ -41,7 +56,7 @@ const select = (key, label, values, initial) =>
     .join('') +
   '</select></label>'
 const error = (msg) => {
-  const el = document.querySelector('#error')
+  const el = dialog.open ? dialog.querySelector('[role=alert]') : main.querySelector('#error')
   if (el) el.textContent = msg
 }
 const panel = (html) =>
@@ -105,7 +120,7 @@ function setup() {
   main.innerHTML = panel(`
     <small class="accent">One device</small><h2>Pass &amp; Play</h2>
     <p>Pass the device to the person named on the black screen. Tap your name when everyone else is looking away.</p>
-    <form id="setup"><div class="setup-mode">${picker(Object.hasOwn(modes, mode) ? mode : undefined)}
+    <form id="setup"><div class="setup-mode">${format()}${picker(Object.hasOwn(modes, mode) ? mode : undefined)}
       <div class="grid">
         ${select('source', 'Word Source', ['Random', 'Custom'], 'Random')}
         ${select('count', '<span class="count-label">Active players</span>', options.capacity, 5)}
@@ -137,6 +152,19 @@ function render() {
     // Remove the previous private screen from the DOM before passing the device.
     lastPublic = null
     main.innerHTML = btn('reveal', esc(v.name), 'lock', 'primary')
+    window.scrollTo(0, 0)
+    return
+  }
+  if (v.phase === 'Summary' || v.phase === 'Lobby' || v.phase === 'Mode vote') {
+    selectedMode = v.settings.variant
+    main.innerHTML =
+      v.phase === 'Lobby'
+        ? localLobby(v)
+        : v.phase === 'Summary'
+          ? recap(v)
+          : `<div data-mode="${selectedMode}">${poll(v, true)}</div>`
+    present(main, v, lastPublic)
+    lastPublic = { phase: v.phase, stage: v.stage }
     window.scrollTo(0, 0)
     return
   }
@@ -245,23 +273,26 @@ function render() {
     case 'Results': {
       html =
         heading +
+        champion(v) +
         reveal(
           v,
           '<div class="again">' +
             btn('quit', 'End local game', '', 'plain') +
-            btn('rematch', 'Next round', 'check', 'primary') +
+            btn('lobby', v.party.champions ? 'Final standings' : 'Party lobby', '', 'primary') +
+            (v.party.champions ? '' : btn('rematch', 'Same mode', 'check')) +
             '</div>',
         ) +
-        '<h3>Session scores</h3>' +
+        overall(v) +
+        '<h3>Mode scores</h3>' +
         (v.master
-          ? `<p>Game Master this round · ${esc(v.master)}<br>Next Game Master · <b>${esc(v.nextMaster)}</b></p>`
+          ? `<p>Game Master this round · ${esc(v.master)}${v.party.champions?'':'<br>Next Game Master · <b>'+esc(v.nextMaster)+'</b>'}</p>`
           : '') +
         scores(v.sessionPlayers ? { ...v, players: v.sessionPlayers } : v)
       break
     }
   }
   const board = ['Clues', 'Discussion', 'Voting'].includes(v.phase)
-  main.innerHTML = `<div class="${board ? 'split' : ''}" data-mode="${selectedMode}">${panel(html)}
+  main.innerHTML = `<div class="${board ? 'split' : ''}" data-mode="${selectedMode}">${v.party ? progress(v) : ''}${panel(html)}
     ${board ? '<div class="local-board">' + notebook(v, true) + '</div>' : ''}</div>`
   const log = main.querySelector('.log')
   if (log) log.scrollTop = log.scrollHeight
@@ -277,6 +308,17 @@ main.addEventListener('input', (e) => {
   if (e.target.matches('#names input')) masterChoices()
 })
 main.addEventListener('change', (e) => {
+  partyChange(e.target)
+  if (['partySource', 'partyFirst'].includes(e.target.name)) {
+    try {
+      game.edit(e.target.name === 'partyFirst' ? 'first' : 'source', e.target.value)
+      render()
+    } catch (err) {
+      e.target.value = game.view().party.source
+      error(err.message)
+    }
+    return
+  }
   enableVote(e.target.form)
   if (e.target.form?.id !== 'setup') return
   if (['source', 'variant'].includes(e.target.name)) wordSource()
@@ -306,8 +348,10 @@ main.addEventListener('submit', (e) => {
         },
         f.get('source'),
         f.get('firstMaster') ? Number(f.get('firstMaster')) : null,
+        lengthOf(f),
       )
-    } else if (e.target.id === 'custom-word') {
+    } else if (e.target.id === 'add') game.edit('add', f.get('name'))
+    else if (e.target.id === 'custom-word') {
       game.choose(f.get('word'), f.get('hint'), f.get('third'))
     } else if (e.target.id === 'discuss') game.discuss(f.get('who'), f.get('text'))
     else game.advance(f.get('text'))
@@ -345,15 +389,73 @@ main.addEventListener('click', (e) => {
       case 'vote':
         game.vote()
         break
+      case 'lobby':
+        game.lobby()
+        break
+      case 'begin':
+        game.begin()
+        break
+      case 'choose-mode':
+        return modal('Next game', chooser(game.view()))
+      case 'match-settings':
+        return modal('Match settings', localSettings(game.view()))
       case 'rematch':
         game.rematch()
         break
       case 'quit':
         if (confirm('End this local session?')) setup()
         return
-      default:
-        return
+      default: {
+        if (!a.startsWith('rename-') && !a.startsWith('remove-')) return
+        const id = a.slice(7)
+        const p = game.view().players.find((p) => p.id === id)
+        if (a.startsWith('rename-'))
+          return modal(
+            'Rename participant',
+            `<form id="rename">${field('name', 'Nickname', 18, 'Nickname', p.name)}${submit('Save name')}</form>`,
+            id,
+          )
+        if (!confirm('Remove ' + p.name + ' from this party?')) return
+        game.edit('remove', id)
+      }
     }
+    render()
+  } catch (err) {
+    error(err.message)
+  }
+})
+
+function modal(title, body, id = '') {
+  dialog.dataset.id = id
+  dialog.innerHTML = `<div class="bar"><h2 id="modal-title">${title}</h2>${symbol('close', 'Close', 'close')}</div>${body}<div role="alert"></div>`
+  const form = dialog.querySelector('#match-settings')
+  if (form) {
+    for (const key of ['capacity', 'clueTime', 'discussion', 'voting'])
+      form.elements[key].closest('label').hidden = true
+    syncMode(form)
+  }
+  dialog.showModal()
+}
+dialog.addEventListener('click', (e) => {
+  if (e.target.closest('[data-do=close]')) dialog.close()
+})
+dialog.addEventListener('change', (e) => {
+  partyChange(e.target)
+  if (e.target.form.id === 'match-settings') syncMode(e.target.form)
+})
+dialog.addEventListener('close', () => {
+  if (!dialog.open) dialog.replaceChildren()
+})
+dialog.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const form = new FormData(e.target)
+  try {
+    if (e.target.id === 'selection') game.select(readChoice(form))
+    else if (e.target.id === 'rename')
+      game.edit('rename', { id: dialog.dataset.id, name: form.get('name') })
+    else game.settings(readConfig(form))
+    dialog.close()
+    dialog.replaceChildren()
     render()
   } catch (err) {
     error(err.message)
@@ -372,6 +474,7 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('freeze', coverPrivateTurn)
 window.addEventListener('pagehide', () => {
   game = null
+  dialog.close()
   setup()
 })
 setup()

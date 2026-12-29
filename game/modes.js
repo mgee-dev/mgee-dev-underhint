@@ -109,6 +109,15 @@ export const modes = {
 }
 export const rules = (s) => modes[s.settings.variant]
 export const minimum = (x) => Math.max(modes[x.variant].min, 2 * modes[x.variant].count(x) + 1)
+// Preserve the configured split as far as a smaller active roster allows.
+export function fitRoles(settings, n) {
+  const m = modes[settings.variant]
+  const limit = Math.floor((Math.max(n, m.min) - 1) / 2)
+  const double = m.pool === 'trios'
+  const imposters = Math.min(settings.imposters, limit - Number(double))
+  const undercover = double ? Math.min(settings.undercover, limit - imposters) : settings.undercover
+  return { ...settings, imposters, undercover }
+}
 export function deal(s, ids, entry) {
   const m = rules(s)
   s.entry = entry ?? (m.pool === 'bank' ? draw(s.settings.category, s.used) : pick(m.pool, s.used))

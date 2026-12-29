@@ -15,16 +15,30 @@ Select a mode on the homepage to see its player count, difficulty and win condit
 | Last Standing | 3–12 | Eliminate every imposter before they reach parity. Each elimination reveals a role. |
 | The Insider | 3–12 | Only the Insider knows the word. Everyone else shares a hint and tries to catch them. |
 
+## Play a party
+
+Set **Party format** at creation. Casual has no match limit. Tournaments finish after 3, 5, 10 or a custom 1–999 matches. Every player on the winning side earns one win. The highest total wins the tournament, with joint champions for equal totals.
+
+Select **Party lobby** after results. The host or group can keep the current mode or open **Choose mode**.
+
+- **Manual** selects an available game. Double Deception requires six active players.
+- **Random** draws uniformly from eligible games. You can exclude the last game.
+- **Democratic** opens one private ballot per active player. Online voting lasts up to 45 seconds. Pass & Play uses the black handover. The next Game Master sits out. Ties are drawn uniformly.
+
+Expand a name under **Party standings** for totals and mode statistics. **Match history** keeps recent winners, roles, final votes and changes to scores. The history window holds up to 10 completed matches and 22 KiB. Standings outlive that window. A party supports up to 48 current and former scored identities, including Game Masters. A new seat starts fresh even when it reuses a departed player's name.
+
 ## Play online
 
 1. Select **Create room**, enter your nickname, choose a mode and review its settings. Share the 12-character room code privately using **Copy code**. Keep the host tab active.
 2. Friends select **Join room**, enter the code and ready up. Lowercase letters, spaces and hyphens are accepted. The host starts when everyone is ready. Changing settings resets guest readiness.
 3. Read your private card. In word games, give two rounds of subtle clues. During discussion the host can choose **Another clue round** or **Start voting**. In Odd Question, type one answer. The majority question appears with all answers when submissions close.
-4. Select another player and choose **Lock vote** to confirm. You can change your selection until you lock it. In elimination games, surviving players give another round of clues after each elimination until one team wins. Select **Play again** to return to the same lobby. Standings are separate for each mode.
+4. Select another player and choose **Lock vote** to confirm. You can change your selection until you lock it. In elimination games, surviving players give another round of clues after each elimination until one team wins. The host selects **Party lobby** to return to the same room. Guests can join between matches and the host can remove inactive players. The room code stays the same. At the end of a tournament select **Final standings**.
 
 The newest clues appear first. A check marks a completed clue and a lock means a simultaneous submission is still private. The eye button reopens your card while you’re active. Results show who voted for whom on the final ballot and how many votes each player received. **Skip reveal** finishes the animation immediately. **Settings** offers larger text and reduced motion for both play styles. The game also respects the device’s reduced motion preference.
 
-This presentation update retains protocol 2 and existing recovery data. Compatible rooms can still use full 16-character codes. Protocol 1 clients and saved rooms require a fresh room with updated clients.
+**Upgrade notice** — Party Engine uses protocol and tab checkpoint version 3. Finish existing games before refreshing. All players must update together and start a new room. Version 3 accepts 12-character codes and full legacy 16-character codes. A code alone cannot resume an older protocol session.
+
+Online rooms retain the four-hour lifetime and ten-minute disconnected-seat recovery window. Keep the host tab open. Returning to the same tab recovers the lobby or an in-progress mode vote while the checkpoint is valid.
 
 See [rules and scoring](docs/rules.md), [architecture and protocol](docs/architecture.md), [security limits](docs/security.md) and the [module map](docs/map.md).
 
@@ -34,7 +48,7 @@ Choose **Pass & Play** and select any mode. Enter names and pass the phone or ta
 
 **Random** uses a built-in pool. Classic, Last Standing and The Insider share 1,040 words across 17 categories. Undercover and Double Deception share 40 related word pairs with hints for Double Deception. Odd Question uses 30 question pairs.
 
-**Custom** adds one Game Master to the active player count (7–13 total in Double Deception, 4–13 otherwise). Choose a starting name or keep **Random**. The Game Master privately supplies the prompts, sits out the entire match and earns no points. Hiding the form clears its contents. Each rematch returns the previous Game Master to play and passes a blank form to the next person in list order.
+**Custom** adds one Game Master to the active player count (7–13 total in Double Deception, 4–13 otherwise). Choose a starting name or keep **Random**. The Game Master privately supplies the prompts, sits out the entire match and earns no points. Hiding the form clears its contents. After each completed Custom match, the next eligible person receives a blank form. Random matches pause that rotation. Use **Same mode** for an immediate rematch or **Party lobby** to edit names, add or remove participants, change word source or select another mode. A rename preserves the seat and its scores.
 
 Local rounds are untimed. The local page makes no relay requests and keeps game state only in memory; reloading or leaving the page ends the session. Once loaded, it can continue without a network connection. A fresh offline page load is not guaranteed. The mode assumes players honour the handoff screen; it cannot prevent someone with access to the device or developer tools from inspecting state.
 
@@ -48,7 +62,7 @@ The development server binds all interfaces. Use it on a trusted network only. O
 
 - `npm test` runs the engine, data, protocol and fault-injection tests with Node's built-in test runner. Use `node --test tests/*.test.js` for test names.
 - `npm run browser` requires Playwright resolvable by Node and a Chromium executable. Tested with Playwright 1.62.1 and system Chromium 156. Set `CHROMIUM` if it is outside /usr/bin/chromium. If needed, use the [official Playwright package](https://github.com/microsoft/playwright) for development only. The test starts its own loopback server on port 39127.
-- `npm run check` rebuilds the import map, runs unit tests and plays typed games in 3, 6 and 12 isolated browser contexts with an in-memory relay. The 3-player game reloads all tabs. The larger games use simultaneous clues. Chromium covers all six modes online and offline. Presentation checks include responsive layouts, keyboard mode switching, neutral cards, ballot selection, result skipping and reduced motion. Node tests exercise full rotations with 4, 6 and 13 participants.
+- `npm run check` rebuilds the import map, runs unit tests and plays typed games in 3, 6 and 12 isolated browser contexts with an in-memory relay. The 3-player game reloads all tabs. The larger games use simultaneous clues. Chromium covers all six modes online and offline. Party tests exercise 3- and 12-seat online tournaments and 3-, 6- and 12-seat local tournaments. Coverage includes lobby and ballot recovery, mode changes, neutral cards, keyboard controls, responsive layouts and reduced motion. Node tests exercise full rotations with 4, 6 and 13 participants.
 - `UNDERHINT_SHOTS=artifacts/screens npm run browser` captures representative screenshots with synthetic players, prompts and an example code. The files stay out of version control.
 - `PUBLIC_RELAY=1 npm run browser` explicitly contacts ppng.io with three test clients. Set `FULL_ROUND=1` as well to play through a rematch. `node tests/public.js` is a separate three-client Node smoke check. Use sparingly. These checks depend on the public relay and network policy. Keep certificate verification enabled.
 - See [checkpoint](CHECKPOINT.md) for measured results and gaps.

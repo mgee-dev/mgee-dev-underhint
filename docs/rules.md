@@ -4,7 +4,15 @@
 
 All six games work online and on one device. Choose 3–12 active players, or 6–12 for Double Deception. The ordinary side must strictly outnumber the opposition at the start. Online, all players must be connected and ready. The host may remove guests or change settings in the lobby. Nobody can join mid-match.
 
-Pass & Play is untimed. Custom games require one additional Game Master. The first is drawn randomly or selected by name. Each rematch moves to the next name, wrapping at the end of the list. The Game Master supplies the prompts, sits out all phases and keeps their existing score. Private turns start behind a black screen. Tap only your own name.
+Pass & Play is untimed. Custom games require one additional Game Master. The first is drawn randomly or selected by name. Only a completed Custom match advances the rotation. The next Game Master sits out the next Custom match and its mode ballot. Removing a participant takes them out of the rotation. New players join the unserved queue. Random content pauses the queue. The Game Master supplies the prompts, sits out all phases and keeps their existing score. Private turns start behind a black screen. Tap only your own name.
+
+## Between matches
+
+Use the party lobby to adjust settings and participants. Local players can change a name without losing their identity. The host can remove guests and accept new ones online. Changes to settings and mode reset ready checks. A roster change can reduce the opposing-role count to preserve the ordinary majority. If the selected game needs more active players, switch games or add players.
+
+The host or local group chooses the method for the next game. Manual selects directly. Random gives each eligible game the same chance and optionally skips the most recent game. Democratic gives each active participant one secret choice. The proposed Game Master and offline seats at opening do not vote. Players eliminated in the previous game rejoin the group. The ballot freezes eligibility until it closes.
+
+The game with the most votes wins. Equal leaders have equal chances in a random draw. Online, the ballot closes once all votes arrive or after 45 seconds. If no votes arrive, all offered games are tied. A reconnecting player can still vote before the deadline if their vote has not already been accepted. Missing voters do not delay the next lobby beyond the deadline. Pass & Play waits for every eligible player without a timer.
 
 ## Which game to play
 
@@ -56,6 +64,10 @@ Use two related words for Undercover, two questions expecting the same type of a
 
 ## Scores and rematches
 
-Each participant who played receives one match played, including spectators and disconnected seats. Each winning teammate earns one win and one team win even if eliminated. A correct vote means selecting an opposing-role seat on a counted ballot, capped at one credit per match. A runoff replaces the tied ballot. Classic also records successful steals. Rank by wins, then correct votes, then steals. Equal totals retain roster order. Only the final ballot is displayed at results.
+Each participant who played receives one match played, including spectators and disconnected seats. Each winning teammate earns one win and one team win even if eliminated. A correct vote means selecting an opposing-role seat on a counted ballot, capped at one credit per match. A runoff replaces the tied ballot. Classic also records successful steals. The individual mode scoreboard ranks by wins, then correct votes, then steals. Equal totals retain roster order. Only the final ballot is displayed at results.
 
-Standings are separate by mode. Switching back in the lobby restores that mode’s totals. Removing a seat removes its totals. Rematches deal fresh cards, reinstate eliminated players and preserve identities. Built-in pools avoid repeating entries until exhausted. Previous opponents have half weight in the next draw.
+Each mode keeps its own counters. Party standings add them across modes. Win rate is wins divided by matches played, with a dash until the player has played. A Game Master gets one appearance and no gameplay statistics. Historical rows retain names at match time. Departed seats keep earned results and remain eligible for the title. Their names can be reused by new seats with independent scores.
+
+Casual parties have no match target. Tournaments accept 1–999 matches and lock their length when the first match starts. Only total wins determine the champion. This gives the same credit to every mode, regardless of the number of elimination rounds or the availability of a final guess. Correct votes, steals, win rate and participation are descriptive statistics. An equal highest total produces joint champions. Final standings close the competition.
+
+Rematches deal fresh cards, reinstate eliminated players and preserve identities. Built-in pools avoid repeating entries until exhausted. Previous opponents have half weight when replaying the same mode.
