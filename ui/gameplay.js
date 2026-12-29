@@ -1,3 +1,4 @@
+import { syncFilters } from './filters.js'
 import { capabilities, compatible, gameplayOptions, preset } from '../game/gameplay.js'
 import { rotations } from '../game/rotation.js'
 import { modes } from '../game/modes.js'
@@ -29,6 +30,10 @@ export function gameSummary(s, local = false, custom = false) {
         : 'Host control'
   const rows = [
     ['Roles', s.assignment],
+    !custom && ['Pack', s.pack === 'All' ? 'All content' : s.pack],
+    !custom && ['Category', s.category === 'Random' ? 'Mixed' : s.category],
+    !custom && s.excluded?.length > 0 && ['Excluded', s.excluded.join(', ')],
+    !custom && ['Prompts', s.pack === 'Challenging Concepts' ? 'Hard' : s.prompt],
     local && ['Format', s.mode + ' · ' + s.system],
     !c.odd && (local || s.system === 'Sequential') && ['Clue order', s.order],
     !c.odd && ['Pacing', pacing],
@@ -46,6 +51,7 @@ export function syncGameplay(form, target) {
   const f = form.elements,
     local = !!f.source,
     custom = f.source?.value === 'Custom'
+  syncFilters(form, readConfig(new FormData(form)), custom, target)
   const original = readConfig(new FormData(form))
   if (target?.name === 'preset' && f.preset.value !== 'Custom') {
     const selected = preset(f.preset.value, original, local, custom)
@@ -94,7 +100,7 @@ export function syncGameplay(form, target) {
         ? 'Voting opens directly. Later eliminations use one pass.'
         : '',
     c.tiers
-      ? 'Easy highlights a trait. Hard uses a loose association. Both use a smaller pool. Standard uses the full category.'
+      ? 'Easy highlights a trait. Hard uses a loose association. Prompt difficulty changes the answers independently.'
       : '',
     settings.quick ? 'After private cards, pass the device only for reminders and ballots.' : '',
     settings.difficulty === 'Blind' ? 'Imposters receive no hint.' : '',

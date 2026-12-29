@@ -1,5 +1,5 @@
 import { modes } from './modes.js'
-import { hasTiers } from './hints.js'
+import { fitContent } from './filters.js'
 
 export const gameplayOptions = {
   control: ['Host', 'Democratic', 'Automatic'],
@@ -24,7 +24,7 @@ export function capabilities(s, local = false, custom = false) {
   return {
     odd,
     related,
-    tiers: related && hasTiers(s.category),
+    tiers: related,
     blind: related && m.team !== 'Insider',
     anonymous: s.system === 'Simultaneous' && s.mode === 'Typed',
     quick: local && !odd && s.system === 'Sequential' && s.mode === 'Spoken',
@@ -34,7 +34,7 @@ export function capabilities(s, local = false, custom = false) {
 // be valid, so the engine can reject inconsistent packets instead of fixing them.
 export function compatible(s, local = false, custom = false) {
   const c = capabilities(s, local, custom)
-  const out = { ...s }
+  const out = fitContent(modes[s.variant], s, custom)
   if (c.odd) {
     out.control = 'Host'
     if (s.tie === 'Another pass') out.tie = 'Mode default'

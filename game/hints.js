@@ -1,3 +1,4 @@
+import { shared } from './library/shared.js'
 // Authored sets share a hint across multiple answers. Standard uses the full bank.
 // Easy names a distinguishing trait, Hard gives a looser association.
 export const hintSets = [
@@ -35,12 +36,20 @@ export const hintSets = [
   ['Countries', 'North African country', 'Desert', ['Egypt', 'Morocco']],
   ['Countries', 'Pacific island nation', 'Horizon', ['New Zealand', 'Fiji']],
 ]
-const tags = new Map(
-  hintSets.flatMap(([category, Easy, Hard, answers]) =>
-    answers.map((word) => [category + '/' + word, { Easy, Hard }]),
-  ),
+
+export const groups = new Map(
+  shared.map(([key, Easy, Standard, Hard]) => [key, { Easy, Standard, Hard }]),
 )
-export const taggedHint = (entry, difficulty) =>
-  tags.get(entry.category + '/' + entry.word)?.[difficulty]
-export const hasTiers = (category) =>
-  category === 'Random' || hintSets.some((set) => set[0] === category)
+const extras = new Map(
+  hintSets.flatMap(([, Easy, Hard, answers]) => answers.map((word) => [word, { Easy, Hard }])),
+)
+
+export function associations(group, word, legacy) {
+  const common = groups.get(group)
+  const extra = extras.get(word)
+  return {
+    Easy: extra ? [...new Set([...common.Easy, extra.Easy])] : common.Easy,
+    Standard: legacy.length ? [...new Set([...common.Standard, ...legacy])] : common.Standard,
+    Hard: extra ? [...new Set([...common.Hard, extra.Hard])] : common.Hard,
+  }
+}

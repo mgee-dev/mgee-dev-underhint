@@ -1,3 +1,4 @@
+import { packView, unpackView, upgradeRoom } from './content.js'
 import { setLength } from '../game/party.js'
 import { apply, project, tick, action } from '../game/engine.js'
 import { room, add, check, remove } from '../game/room.js'
@@ -34,6 +35,8 @@ export async function session(data, { render, save, exit, notify, io = piping, n
   const life = new AbortController(),
     links = new Map()
   const { host, game, peers } = data
+  if (host) upgradeRoom(game)
+  else if (data.view) data.view = unpackView(data.view)
   const request = endpoint(io, await channel(data.code), life.signal)
   const alive = () => !life.signal.aborted
   let leaving = false
@@ -64,7 +67,7 @@ export async function session(data, { render, save, exit, notify, io = piping, n
   }
   function snapshot(p) {
     if (p.closed) return { closed: p.closed }
-    return { view: project(game, p.id), reply: p.reply, sync: p.sync, time: now() }
+    return { view: packView(project(game, p.id)), reply: p.reply, sync: p.sync, time: now() }
   }
   function broadcast() {
     dirty = false
@@ -126,8 +129,9 @@ export async function session(data, { render, save, exit, notify, io = piping, n
   function guestReceive(p, msg) {
     if (msg?.closed) return close(msg.closed)
     if (msg?.heartbeat) return
-    if (!validView(msg?.view, data.view, p.id)) return
-    data.view = msg.view
+    const view = unpackView(msg?.view)
+    if (!validView(view, data.view, p.id)) return
+    data.view = view
     data.offset = msg.time - now()
     if (data.pending && msg.reply?.id === data.pending.id) {
       data.pending = null

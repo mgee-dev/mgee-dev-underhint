@@ -1,3 +1,4 @@
+import { exclusions } from './filters.js'
 import { modes } from '../game/modes.js'
 import { options } from '../game/room.js'
 export const esc = (x) =>
@@ -45,6 +46,8 @@ const labels = {
   capacity: 'Room capacity',
   imposters: 'Imposters',
   category: 'Category',
+  pack: 'Content pack',
+  prompt: 'Prompt difficulty',
   hint: 'Imposter hint',
   mode: 'Communication',
   system: 'Submission format',
@@ -66,7 +69,7 @@ export const config = (s) =>
   '<label>Gameplay preset<select name="preset"><option>Custom</option><option>Classic Party</option><option>Quick Play</option><option>Strategic</option><option>Competitive</option></select></label>' +
   [
     ['Players', ['capacity', 'imposters', 'undercover', 'assignment']],
-    ['Prompts', ['category', 'hint', 'difficulty']],
+    ['Prompts', ['pack', 'category', 'prompt', 'hint', 'difficulty']],
     ['Clues', ['mode', 'system', 'order', 'anonymous', 'quick']],
     ['Discussion & voting', ['control', 'autoRounds', 'tie', 'final']],
     ['Timers', ['clueTime', 'discussion', 'decisionTime', 'voting']],
@@ -76,9 +79,9 @@ export const config = (s) =>
         `<fieldset class="group"><legend>${title}</legend><div class="grid">${keys
           .map(
             (key) =>
-              `<label>${labels[key]}<select name="${key}">${options[key].map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime', 'decisionTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : v === 'Randomised' ? 'Randomised · Recommended' : v}</option>`).join('')}</select></label>`,
+              `<label>${labels[key]}<select name="${key}">${options[key].map((v) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${typeof v === 'boolean' ? (v ? 'Enabled' : 'Disabled') : ['discussion', 'voting', 'clueTime', 'decisionTime'].includes(key) ? (v ? v + ' sec' : 'Unlimited') : key === 'category' && v === 'Random' ? 'Mixed categories' : key === 'pack' && v === 'All' ? 'All content' : v === 'Randomised' ? 'Randomised · Recommended' : v}</option>`).join('')}</select></label>`,
           )
-          .join('')}</div></fieldset>`,
+          .join('')}</div>${title === 'Prompts' ? exclusions(s) : ''}</fieldset>`,
     )
     .join('') +
   '<small class="flow-note"></small><small class="rule-note" aria-live="polite"></small>'
@@ -89,6 +92,7 @@ export const readConfig = (form) => ({
       values.find((x) => String(x) === form.get(key)),
     ]),
   ),
+  excluded: form.getAll('exclude'),
   ...modes[form.get('variant')].fixed,
 })
 export const help = `<ol>

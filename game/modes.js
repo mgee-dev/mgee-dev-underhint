@@ -1,6 +1,5 @@
-import { assign, random, shuffle } from './roles.js'
-import { draw } from './words.js'
-import { pairs, questions } from './content.js'
+import { assign, shuffle } from './roles.js'
+import { selectContent } from './selection.js'
 
 const ordinary = (s, id) => {
   if (!s.spies.includes(id)) return { role: 'Ordinary', word: s.entry.word }
@@ -35,7 +34,7 @@ const hunt = {
     return !left ? false : left * 2 >= s.active.length ? true : null
   },
 }
-const paired = { category: 'Random', hint: 'Related word', final: false }
+const paired = { hint: 'Related word', final: false }
 export const modes = {
   Classic: {
     ...base,
@@ -121,11 +120,7 @@ export function fitRoles(settings, n) {
 }
 export function deal(s, ids, entry) {
   const m = rules(s)
-  s.entry =
-    entry ??
-    (m.pool === 'bank'
-      ? draw(s.settings.category, s.used, s.settings.difficulty)
-      : pick(m.pool, s.used))
+  s.entry = entry ?? selectContent(m, s.settings, s)
   s.spies = assign(ids, m.count(s.settings), s.previous, s.settings.assignment, s.party.records)
   s.covers =
     m.pool === 'pairs'
@@ -140,20 +135,4 @@ export function deal(s, ids, entry) {
   s.runoff = false
   s.candidates = []
   s.correct = []
-}
-function pick(pool, used) {
-  const questionsOnly = pool === 'questions'
-  const list = questionsOnly ? questions : pairs
-  const ids = list.map((_, i) => (questionsOnly ? 'q:' : 'p:') + i)
-  let available = ids.filter((id) => !used.includes(id))
-  if (!available.length) {
-    const last = used.at(-1)
-    used.splice(0, used.length, ...used.filter((id) => !ids.includes(id)))
-    available = ids.filter((id) => id !== last)
-  }
-  const id = available[random(available.length)]
-  used.push(id)
-  const [a, b, hint] = list[ids.indexOf(id)]
-  const [word, other] = random(2) ? [a, b] : [b, a]
-  return { id, word, other, hint: pool === 'trios' ? hint : undefined }
 }

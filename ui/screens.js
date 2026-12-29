@@ -58,7 +58,6 @@ function lobby(v, host, code) {
   <aside>
   <section class="panel"><h3>Room settings ${host ? symbol('rules', 'Change settings', 'gear') : ''}</h3>
   <h4>${badge(s.variant)}${esc(s.variant)}</h4><div class="mode-info">${summary(m)}</div><dl>${[
-    m.pool === 'bank' && ['Category', s.category],
     [
       m.pool === 'pairs' ? 'Undercover' : m.team === 'Insider' ? 'Insider' : 'Imposters',
       s.imposters,

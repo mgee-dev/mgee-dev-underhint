@@ -1,8 +1,10 @@
+import { selectContent } from '../game/selection.js'
+import { modes } from '../game/modes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { room, add, defaults, validate } from '../game/room.js'
 import { apply, action, project, tick, restoreRounds } from '../game/engine.js'
-import { words, normalize, draw, categories, matches } from '../game/words.js'
+import { words, normalize, categories, matches } from '../game/words.js'
 import { assign, shuffle } from '../game/roles.js'
 import { presence, rate } from '../net/protocol.js'
 import { tally } from '../game/scoring.js'
@@ -26,8 +28,8 @@ function voteFor(s, id) {
 
 test('word uniqueness, aliases, hints, categories, exhaustion and cycling', () => {
   const seen = new Set()
-  assert.equal(categories.length, 17)
-  assert.equal(words.length, 1040)
+  assert.ok(categories.length >= 30)
+  assert.ok(words.length >= 3000)
   for (const w of words) {
     assert.ok(w.hints.length && w.word.trim() === w.word)
     for (const a of [w.word, ...w.aliases]) {
@@ -39,9 +41,12 @@ test('word uniqueness, aliases, hints, categories, exhaustion and cycling', () =
     }
   }
   const used = []
-  for (let i = 0; i < 70; i++) draw('Animals', used)
-  assert.equal(new Set(used).size, 70)
-  assert.notEqual(used.at(-1), draw('Animals', used).id)
+  const state = { used }
+  const draw = () => selectContent(modes.Classic, { ...defaults, category: 'Animals' }, state)
+  const size = words.filter((w) => w.category === 'Animals').length
+  for (let i = 0; i < size; i++) draw()
+  assert.equal(new Set(used).size, size)
+  assert.notEqual(used.at(-1), draw().id)
 })
 test('roles and shuffles cover all seats with no duplicate roles', () => {
   const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']

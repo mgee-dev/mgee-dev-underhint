@@ -54,14 +54,16 @@ function decide(s, target) {
 test('curated pairs are distinct, compatible by format and free of direct hints', () => {
   for (const bank of [pairs, questions]) {
     const keys = new Set()
-    for (const [a, b, hint] of bank) {
+    for (const { word: a, other: b, hints } of bank) {
       assert.notEqual(customKey(a), customKey(b))
       assert.ok(!customKey(a).includes(customKey(b)) && !customKey(b).includes(customKey(a)))
       const key = [a, b].map(customKey).sort().join('/')
       assert.ok(!keys.has(key))
       keys.add(key)
-      if (hint) for (const word of [a, b]) assert.ok(!customKey(hint).includes(customKey(word)))
-      else assert.ok(a.endsWith('?') && b.endsWith('?'))
+      if (hints) {
+        for (const hint of hints)
+          for (const word of [a, b]) assert.ok(!customKey(hint).includes(customKey(word)))
+      } else assert.ok(a.endsWith('?') && b.endsWith('?'))
     }
   }
 })

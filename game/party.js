@@ -1,3 +1,4 @@
+import { filterDefaults } from './filters.js'
 import { compatible } from './gameplay.js'
 import { modes, fitRoles } from './modes.js'
 import { defaults, validate, check } from './room.js'
@@ -49,7 +50,7 @@ export function fitted(s, variant, n = headcount(s)) {
   if (s.localController) {
     settings.clueTime = settings.discussion = 0
     if (s.party.source === 'Custom')
-      Object.assign(settings, { category: 'Random', hint: 'Related word' })
+      Object.assign(settings, { ...filterDefaults, category: 'Random', hint: 'Related word' })
   }
   return compatible(fitRoles(settings, count), !!s.localController, s.party.source === 'Custom')
 }

@@ -1,3 +1,4 @@
+import { filterDefaults } from './filters.js'
 import { configure, fitted, pendingVoters, setLength, headcount } from './party.js'
 import { archive, maxMembers, finished } from './standings.js'
 import { emptyRoom, player, check, clean, defaults, validate } from './room.js'
@@ -78,7 +79,7 @@ export function localGame(
       capacity,
       clueTime: 0,
       discussion: 0,
-      ...(custom ? { category: 'Random', hint: 'Related word' } : {}),
+      ...(custom ? { ...filterDefaults, category: 'Random', hint: 'Related word' } : {}),
     },
     true,
     custom,
@@ -239,7 +240,7 @@ export function localGame(
         clueTime: 0,
       }
       if (s.party.source === 'Custom')
-        Object.assign(options, { category: 'Random', hint: 'Related word' })
+        Object.assign(options, { ...filterDefaults, category: 'Random', hint: 'Related word' })
       configure(s, options)
     },
     reveal() {

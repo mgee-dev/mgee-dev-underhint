@@ -80,10 +80,12 @@ async function run(b, n, legacy = false) {
       if (!real) await page.route('https://ppng.io/**', pipe)
       else
         page.on('requestfailed', (r) => console.log('relay request failed', r.failure().errorText))
-      await page.goto(url)
       return page
     }),
   )
+  // Bound parallel static requests to the loopback server. All independent
+  // contexts finish loading before room creation and join concurrently.
+  for (let i=0;i<n;i+=3) await Promise.all(pages.slice(i,i+3).map(p=>p.goto(url)))
   const [h, ...guests] = pages
   try {
     if (!real && n === 3) {
@@ -532,6 +534,7 @@ async function runCustom(b, count) {
       await runCustom(b, 12)
       await party.local(b, url, errors)
       await require('./presentation.cjs')(b,url)
+      await require('./word.cjs')(b,url,errors)
       await require('./gameplay.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
       await require('./modes.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
     }

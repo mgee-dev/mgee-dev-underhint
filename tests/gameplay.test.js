@@ -8,7 +8,7 @@ import { localGame } from '../game/local.js'
 import { roleWeights, assign, nextOrder } from '../game/roles.js'
 import { rotation, advanceMaster, updateRotation } from '../game/rotation.js'
 import { words, normalize } from '../game/words.js'
-import { hintSets, taggedHint } from '../game/hints.js'
+import { hintSets } from '../game/hints.js'
 
 function match(opts = {}, n = 4) {
   const s = room('Host', {
@@ -139,12 +139,13 @@ test('anonymous projections reveal only own eligibility, then one authorless shu
   assert.equal(s.phase, 'Results')
 })
 test('tagged hints match real bank entries, avoid aliases and offer multiple possible answers', () => {
-  for (const [category, , , answers] of hintSets) {
+  for (const [category, Easy, Hard, answers] of hintSets) {
     assert.ok(answers.length >= 2)
     for (const word of answers) {
       const entry = words.find((w) => w.category === category && w.word === word)
       for (const level of ['Easy', 'Hard']) {
-        const hint = taggedHint(entry, level)
+        const hint = level === 'Easy' ? Easy : Hard
+        assert.ok(entry.tiers[level].includes(hint))
         assert.ok(hint)
         for (const alias of [entry.word, ...entry.aliases])
           assert.ok(!normalize(hint).includes(normalize(alias)), word)
@@ -158,7 +159,7 @@ test('tagged hints match real bank entries, avoid aliases and offer multiple pos
     assert.equal(!!spy.hint, difficulty !== 'Blind')
   }
   for (const opts of [
-    { difficulty: 'Easy', category: 'Sports' },
+    { difficulty: 'Easy', category: 'Missing' },
     { hint: 'Category only', difficulty: 'Hard' },
     { variant: 'The Insider', difficulty: 'Blind', final: false },
     { anonymous: true },

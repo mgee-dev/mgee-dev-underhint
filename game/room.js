@@ -1,9 +1,11 @@
+import { filterDefaults, prompts, packs, available } from './filters.js'
 import { gameplayDefaults, gameplayOptions, compatible } from './gameplay.js'
 import { archive, newParty, maxMembers, finished } from './standings.js'
 import { modes, minimum, fitRoles } from './modes.js'
 import { categories } from './words.js'
 export const defaults = {
   ...gameplayDefaults,
+  ...filterDefaults,
   variant: 'Classic',
   undercover: 1,
   capacity: 8,
@@ -20,6 +22,8 @@ export const defaults = {
 const numbers = (n) => Array.from({ length: n }, (_, i) => i + 1)
 export const options = {
   ...gameplayOptions,
+  pack: Object.keys(packs),
+  prompt: prompts,
   variant: Object.keys(modes),
   undercover: numbers(4),
   capacity: numbers(12).slice(2),
@@ -49,7 +53,12 @@ export function clean(value, max) {
 export function validate(settings, n, local = false, custom = false) {
   check(
     settings &&
-      Object.keys(settings).length === Object.keys(options).length &&
+      Object.keys(settings).length === Object.keys(options).length + 1 &&
+      Array.isArray(settings.excluded) &&
+      settings.excluded.length <= categories.length &&
+      new Set(settings.excluded).size === settings.excluded.length &&
+      settings.excluded.every((c) => categories.includes(c)) &&
+      (settings.category === 'Random' || !settings.excluded.length) &&
       Object.entries(options).every(([key, values]) => values.includes(settings[key])),
     'Check the room settings.',
   )
@@ -57,6 +66,15 @@ export function validate(settings, n, local = false, custom = false) {
   check(
     Object.entries(modes[settings.variant].fixed).every(([key, value]) => settings[key] === value),
     'Incompatible mode settings.',
+  )
+  check(
+    custom
+      ? settings.category === 'Random' &&
+          settings.pack === 'All' &&
+          settings.prompt === 'Mixed' &&
+          !settings.excluded.length
+      : available(modes[settings.variant], settings),
+    'Choose a broader content filter.',
   )
   const safe = compatible(settings, local, custom)
   check(
