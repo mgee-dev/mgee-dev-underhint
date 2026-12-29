@@ -140,7 +140,7 @@ export const words2 = [
   ["Everyday objects","Medium","Hot appliances",["Grill","Blender","Mixer","Air fryer","Rice cooker"]],
   ["Everyday objects","Hard","Hot appliances",["Food processor"]],
   ["Everyday objects","Easy","Serving items",[["Mug",[],["Warm"]],"Cup",["Straw",[],["Sip"]],["Bottle",[],["Cap"]],"Drinking glass"]],
-  ["Everyday objects","Medium","Serving items",["Teapot","Jug","Saucer","Napkin","Tablecloth","Coaster"]],
+  ["Everyday objects","Medium","Serving items",["Teapot","Jug","Saucer",["Napkin",["Serviette"]],"Tablecloth","Coaster"]],
   ["Everyday objects","Hard","Serving items",["Placemat","Serving tray"]],
   ["Everyday objects","Easy","Household containers",["Box","Bag","Basket",["Bucket",[],["Handle"]],"Jar","Can"]],
   ["Everyday objects","Medium","Household containers",["Envelope","Carton","Crate","Barrel"]],
