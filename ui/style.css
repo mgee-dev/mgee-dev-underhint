@@ -1765,3 +1765,25 @@ dialog [role='alert']:empty {
   color: var(--accent);
   font-weight: 700;
 }
+
+.exclusions {
+  margin: 12px 0;
+}
+.exclusions .grid {
+  margin-top: 10px;
+  gap: 6px;
+}
+.exclusions .choice {
+  font-size: 0.9rem;
+  padding: 9px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.exclusions .choice:has(:disabled) {
+  opacity: 0.55;
+}
+.pool-size {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.45;
+}

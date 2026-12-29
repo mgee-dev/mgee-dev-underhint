@@ -29,7 +29,20 @@ Open **Advanced settings** in setup or the lobby. Presets change the visible con
 
 Defaults keep host or shared discussion control, Standard hints, named clues and private local turns. Randomised order is recommended for a different shuffle every pass. Odd Question always has one typed answer and a discussion. Other word games require at least two passes. For anonymous clues choose **Typed** and **Simultaneous**. The whole pass appears together in shuffled order. Play with a trusted host who can inspect incoming messages.
 
-For Easy and Hard hints, select a related hint in Random, Animals, Food or Countries. These tiers use 81 curated words. Standard retains the full bank. Blind withholds the hint in Classic and Last Standing. See the [rules](docs/rules.md) for tie safeguards and deadlines.
+## Word Engine 2.0
+
+Choose a **Content pack**, keep **Mixed categories** or select a single category. Under Mixed, expand **Exclude categories** to skip topics. The setup count shows how many prompts fit. Changing pack starts with all its categories and levels. Filters apply to built-in games and can be changed between matches.
+
+| Library | Distinct entries |
+|---|---:|
+| Classic, Last Standing and The Insider | 3,336 words in 30 categories |
+| Undercover | 700 related pairs |
+| Double Deception | 665 of those pairs with two approved shared hints each |
+| Odd Question | 494 question pairs |
+
+**Prompt difficulty** changes which words, pairs or questions appear. **Hint difficulty** changes how much help the opposing side gets. Both default to familiar play with Mixed prompts and Standard related hints. Easy, Standard and Hard hints cover all words. Blind is available in Classic and Last Standing. The Insider needs a meaningful group hint.
+
+The host draws prompts locally. No external service supplies content. A bounded history reduces repetition across modes. Custom entries stay under Game Master control. See the [content guide and simulation](docs/content.md), [counts by category and difficulty](docs/content-counts.md) and [rules](docs/rules.md).
 
 ## Play a party
 
@@ -52,7 +65,7 @@ Expand a name under **Party standings** for totals and mode statistics. **Match 
 
 The newest clues appear first. A check marks a completed clue and a lock means a simultaneous submission is still private. The eye button reopens your card while you’re active. Results show who voted for whom on the final ballot and how many votes each player received. **Skip reveal** finishes the animation immediately. **Settings** offers larger text and reduced motion for both play styles. The game also respects the device’s reduced motion preference.
 
-**Upgrade notice** — Gameplay Engine uses protocol and tab checkpoint version 4. Finish existing games before refreshing. All players must update together and start a new room. Version 4 accepts 12-character codes and full legacy 16-character codes. A code alone cannot resume an older protocol session.
+**Compatibility** — Word Engine keeps protocol and tab checkpoint version 4. Existing v4 parties can continue. Older v4 clients can play but may show only basic category or difficulty labels. Refresh all tabs for the complete controls. Both 12-character and legacy 16-character invitations work. Protocol versions before v4 still require a new room.
 
 Online rooms retain the four-hour lifetime and ten-minute disconnected-seat recovery window. Keep the host tab open. Returning to the same tab recovers the lobby or an in-progress vote or discussion decision while the checkpoint is valid.
 
@@ -62,7 +75,7 @@ See [rules and scoring](docs/rules.md), [architecture and protocol](docs/archite
 
 Choose **Pass & Play** and select any mode. Enter names and pass the phone or tablet to the person named on the black screen. Only that person should tap their name. **Hide my screen** or switching away covers the turn again. Discuss and choose the next step together. Vote privately.
 
-**Random** uses a built-in pool. Classic, Last Standing and The Insider share 1,040 words across 17 categories. Undercover and Double Deception share 40 related word pairs with hints for Double Deception. Odd Question uses 30 question pairs.
+**Random** draws from the selected built-in content. After the local page has loaded, all packs, clues and rematches work offline.
 
 **Custom** adds one Game Master to the active player count (7–13 total in Double Deception, 4–13 otherwise). Choose a starting name or keep **Random**. The Game Master privately supplies the prompts, sits out the entire match and earns no points. Hiding the form clears its contents. After each completed Custom match, the next eligible person receives a blank form. Random matches pause that rotation. Use **Same mode** for an immediate rematch or **Party lobby** to edit names, add or remove participants, change word source or select another mode. A rename preserves the seat and its scores.
 
@@ -78,6 +91,7 @@ The development server binds all interfaces. Use it on a trusted network only. O
 
 ## Verify
 
+- `npm run simulate` reports 100,000 content draws, coverage, repeated concepts and hints, category and difficulty distributions, exhaustion and process memory.
 - `npm run fairness` samples 100,000 six-seat assignments for each method. Counts are descriptive. Exact ticket tests run in the deterministic suite.
 - `npm test` runs the engine, data, protocol and fault-injection tests with Node's built-in test runner. Use `node --test tests/*.test.js` for test names.
 - `npm run browser` requires Playwright resolvable by Node and a Chromium executable. Tested with Playwright 1.62.1 and system Chromium 156. Set `CHROMIUM` if it is outside /usr/bin/chromium. If needed, use the [official Playwright package](https://github.com/microsoft/playwright) for development only. The test starts its own loopback server on port 39127.

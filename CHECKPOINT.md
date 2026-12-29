@@ -1,30 +1,23 @@
 # Development checkpoint
 
-## Gameplay Engine 4.0
+## Word Engine 2.0
 
-Branch `feature/gameplay-engine-4` starts at `6e4c164` after Party Engine PR #10. See [architecture](docs/architecture.md), [rules](docs/rules.md), [security](docs/security.md) and the [generated dependency map](docs/map.md).
+Branch `feature/word-engine-2` starts at `af0ecf8` after Gameplay Engine PR #11. See the [content guide](docs/content.md), [counts](docs/content-counts.md), [architecture](docs/architecture.md), [rules](docs/rules.md), [security](docs/security.md) and [import map](docs/map.md).
 
-All six modes share validated settings and editable presets. Defaults retain Host discussion, two mandatory word passes, Balanced assignment, fixed order after the opening shuffle, Standard hints, attributed clues, mode-specific ties, private local turns and Ordered rotation. Odd Question retains one answer. Easy and Hard use 81 tagged entries in Animals, Food and Countries. Anonymous passes drop author IDs before publication. Discussion choices use stage-bound actions with the existing encrypted receipt and recovery machinery. The host can inspect incoming activity.
+- 3,336 words in 30 categories, 197 aliases, 301 shared hint groups, 700 related pairs, 665 Double Deception pairs with two approved hints each and 494 Odd Question pairs. Counts exclude aliases, reversals and additional hints.
+- The shared selector filters by pack, category, exclusions and prompt difficulty. Defaults are All content, Mixed categories, no exclusions, Mixed prompt difficulty and Standard related hints. Only pools of at least five are selectable. Insider groups also need at least three answers after filtering.
+- The host retains bounded ID, concept and hint history. Guest views never include pools or history. Game Masters still provide private content independently. Protocol v4, 12- and 16-character invitations, Gameplay, Party and Presentation rules remain in place.
+- Run `npm run map` after changing data or imports. Run `npm run check` for regression tests and `npm run simulate` for descriptive selection data. No runtime dependency or external content service was added.
 
-Protocol and tab checkpoints are v4. Version 3 cannot safely interpret new commands or anonymous views. Finish old rooms before updating and create a fresh room after all clients refresh. Both 12- and 16-character invitations work with compatible peers.
+## Evidence
 
-## Verification
+- `npm run check` passed, including map and count generation, the 88 Node tests and the Chromium suite. All six modes passed online and offline. Simulated 3-, 6- and 12-seat games, tournaments, legacy invitations, anonymous recovery, Custom rotation and responsive views from 320 to 1366 px passed.
+- The deterministic suite passed again after strengthening full-category exhaustion and retained hint checks. The content tests check ID, alias, pair and question uniqueness, leak prevention, supported and empty filter intersections, old settings, projected privacy, deterministic orientation and exhaustion.
+- An additional run with Everyday Life, Medium prompts and Food excluded completed 378 matches and 1,137 ballots at mode minimums and 12 players. It checked 33,264 player views for validity and privacy. The largest serialized view in this run was 22,547 bytes.
+- [100,000 draws](docs/content-simulation.json) covered every entry. Zero adjacent concept or hint repeats were observed, including 55,134 cross-mode transitions. The 25-entry Sports trio pool drew each pair 78–82 times in 2,000 selections. The largest sampled serialized history was 35,841 bytes. See the content guide for memory measurements and test design.
+- Two additional mixed-build, three-client Chromium rooms using the loopback relay retained private cards through reload and reached voting. One upgraded a previous v4 host mid-match. The other kept a previous v4 guest in a filtered room. Older clients can show fallback labels until refreshed.
+- Earlier simultaneous cold loads of 12 browser contexts timed out against the Python loopback server. The harness now loads static modules three contexts at a time before creating the room. All clients still join and play together.
 
-`npm run check` passed with the generated map, Node suite, and Chromium games in all six modes online and offline. The browser suite verified decision recovery, anonymous passes, private reminders, presentation and reduced motion.
+## Follow-up
 
-
-- All 82 Node tests passed, including exact ticket weights, dropped acknowledgements during dual recovery, private projections, order, roster edits, rotation cycles, retries, payload bounds and scoring.
-- Chromium used a simulated relay for 3, 6 and 12 players, legacy invitations and multi-mode tournaments. Local checks covered black handovers, 3 and 12 active Custom seats and tournaments at 375, 768 and 1280 px. Additional 320 px setup checks passed all 48 preset, mode and controller combinations.
-- Two additional 12-person local sessions each completed 24 Custom and two Random games across all six modes. Shuffled completed two full cycles with no repeat at the boundary. Independent random and Shuffled preserved per-seat match and master totals.
-- A separate engine simulation ran 378 matches in three-match tournaments at mode minimums and 12 players with anonymous clues, Adaptive assignment, compatible control and tie combinations, missing decisions and empty ballots. It completed 1,176 ballots and validated 33,333 live player projections. Peak serialized view was 22,538 bytes in that run.
-- `npm run fairness` sampled one opponent among six eligible seats 100,000 times per method. Each row lists counts in seat order and immediate repeats out of 99,999 transitions. Random samples are diagnostic. CI asserts exact ticket allocation.
-
-| Method | Seat counts | Repeats |
-|---|---|---|
-| Pure Random | 16,735 / 16,576 / 16,465 / 16,685 / 16,673 / 16,866 | 16,724 |
-| Balanced | 16,872 / 16,650 / 16,478 / 16,623 / 16,773 / 16,604 | 9,089 |
-| Adaptive | 16,741 / 16,648 / 16,600 / 16,656 / 16,766 / 16,589 | 14,177 |
-
-## Remaining checks
-
-Live relay behaviour, physical devices, Firefox and Safari remain unverified for this change. Hint difficulty is editorial. Further categories need reviewed sets. Review before merge. No deployment.
+Editorial difficulty and semantic balance need feedback from real groups. The public library can be inspected. Live relay performance, physical devices, Safari and Firefox remain unverified for this change. No merge or deployment.

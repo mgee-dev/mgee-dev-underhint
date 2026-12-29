@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-const files = ['game', 'net', 'ui', 'tests'].flatMap((dir) =>
+const files = ['game', 'game/library', 'net', 'ui', 'tests', 'tools'].flatMap((dir) =>
   readdirSync(dir).map((f) => join(dir, f)),
 )
 const rows = files

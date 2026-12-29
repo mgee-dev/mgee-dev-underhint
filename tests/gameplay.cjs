@@ -27,6 +27,10 @@ module.exports = async (browser, { url, rooms, pipe, click, form, phase, errors 
     await set(h, 'mode', 'Typed')
     await set(h, 'system', 'Simultaneous')
     await set(h, 'anonymous', 'true')
+    await set(h, 'pack', 'Science and Technology')
+    await set(h, 'prompt', 'Medium')
+    await h.click('.exclusions summary')
+    await h.check('input[name=exclude][value=Animals]')
     await set(h, 'difficulty', 'Hard')
     assert.equal(await h.inputValue('[name=preset]'), 'Custom')
     await form(h, 'create')
@@ -40,6 +44,12 @@ module.exports = async (browser, { url, rooms, pipe, click, form, phase, errors 
         await click(p, 'ready')
       }),
     )
+    await all(async (p) => {
+      const summary = await p.innerText('.game-summary')
+      assert.match(summary, /Science and Technology/)
+      assert.match(summary, /Medium/)
+      assert.match(summary, /Animals/)
+    })
     await all(fits)
     await click(h, 'start')
     await all((p) => click(p, 'confirm'))

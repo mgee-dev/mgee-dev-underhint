@@ -1,0 +1,68 @@
+{
+  "draws": 100000,
+  "coverage": {
+    "bank": 3336,
+    "pairs": 700,
+    "trios": 665,
+    "questions": 494
+  },
+  "immediate": 0,
+  "cross": 0,
+  "crossTrials": 55134,
+  "repeatHints": 0,
+  "exhaustion": {
+    "size": 25,
+    "draws": 2000,
+    "min": 78,
+    "max": 82
+  },
+  "variants": {
+    "Classic": 19615,
+    "Undercover": 16442,
+    "Double Deception": 18400,
+    "Odd Question": 12979,
+    "Last Standing": 16281,
+    "The Insider": 16283
+  },
+  "levels": {
+    "Easy": 36380,
+    "Hard": 27196,
+    "Medium": 36424
+  },
+  "categories": {
+    "Animals": 6707,
+    "Brands": 1548,
+    "Celebrities": 2173,
+    "Cities": 3347,
+    "Clothing": 1975,
+    "Countries": 4669,
+    "Drinks": 1211,
+    "Entertainment": 2911,
+    "Environments": 1646,
+    "Everyday objects": 3840,
+    "Fast food": 1693,
+    "Fiction and fantasy": 3152,
+    "Films": 1964,
+    "Food": 4333,
+    "General knowledge": 3509,
+    "Geography": 5066,
+    "Hobbies": 4153,
+    "Human body": 2109,
+    "Music": 3333,
+    "Nature": 3021,
+    "Places": 3004,
+    "Professions": 3554,
+    "School": 4009,
+    "Science": 4301,
+    "Sports": 10477,
+    "Technology": 3330,
+    "Television": 2033,
+    "Transport": 2698,
+    "Video games": 2113,
+    "Weather": 2121
+  },
+  "maxBytes": 35841,
+  "peakSampledHeap": 167214088,
+  "peakRSSKiB": 275600,
+  "ms": 13444
+}
