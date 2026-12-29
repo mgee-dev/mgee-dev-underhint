@@ -1,3 +1,4 @@
+import { rotationPicker, spokenBoard, decisions } from './gameplay.js'
 import {
   format,
   lengthOf,
@@ -26,8 +27,17 @@ import {
 } from './mode.js'
 import { modes } from '../game/modes.js'
 import { localGame } from '../game/local.js'
-import { options } from '../game/room.js'
-import { esc, button as btn, submit, field, icon, readConfig, symbol } from './components.js'
+import { options, defaults } from '../game/room.js'
+import {
+  esc,
+  button as btn,
+  submit,
+  field,
+  icon,
+  readConfig,
+  symbol,
+  config,
+} from './components.js'
 import { role, scores, notebook } from './screens.js'
 import { load, applyPrefs } from './settings.js'
 
@@ -90,7 +100,7 @@ function names() {
   main.querySelector('.master-field strong').textContent =
     active + ' active players + 1 Game Master'
 }
-function wordSource() {
+function wordSource(target) {
   const form = main.querySelector('#setup')
   const custom = form.elements.source.value === 'Custom'
   const count = form.elements.count
@@ -101,7 +111,7 @@ function wordSource() {
   form.querySelector('.count-label').textContent = custom ? 'Total participants' : 'Active players'
   form.querySelector('.master-field').hidden = !custom
   form.elements.firstMaster.disabled = !custom
-  syncMode(form)
+  syncMode(form, target)
   names()
   form.querySelector('button').innerHTML = custom
     ? icon('lock') + 'Pass to Game Master'
@@ -129,17 +139,9 @@ function setup() {
       <div class="master-field" hidden>
         <strong></strong>
         <label>First Game Master<select name="firstMaster"></select></label>
-        <small>Choose who starts or leave it random. The Game Master prepares the private cards and sits out. The next person in the list takes over each round.</small>
+        <small>Choose who starts or leave it random. The Game Master prepares the private cards and sits out. Rotation advances after a completed Custom match.</small>${rotationPicker()}
       </div></div>
-      <details><summary>Advanced settings</summary><div class="grid">
-        ${select('category', 'Category', options.category, 'Random')}
-        ${select('hint', 'Imposter hint', options.hint, 'Related word')}
-        ${select('imposters', 'Imposters', options.imposters, 1)}${select('undercover', 'Undercover players', options.undercover, 1)}
-        ${select('mode', 'Communication', options.mode, 'Mixed')}
-        ${select('system', 'Clue order', options.system, 'Sequential')}
-        ${select('final', 'Final guess', options.final, true)}
-      </div>
-      <small class="flow-note"></small><small>Local rounds have no timers.</small></details>
+      <details><summary>Advanced settings</summary>${config(defaults)}<small>Local rounds have no timers.</small></details>
       ${submit('Start game', 'check')}
     </form>`)
   wordSource()
@@ -200,6 +202,19 @@ function render() {
         hide
       break
     case 'Clues':
+      if (v.settings.quick) {
+        html =
+          heading +
+          (v.reminder
+            ? '<h2>' +
+              name(v, v.id) +
+              '</h2>' +
+              role(v) +
+              btn('resume', 'Back to spoken turns', 'check', 'primary') +
+              hide
+            : spokenBoard(v))
+        break
+      }
       html =
         heading +
         '<h2>' +
@@ -233,6 +248,10 @@ function render() {
       html += btn('skip', 'Skip clue', '', 'plain') + hide
       break
     case 'Discussion':
+      if (v.deciding) {
+        html = heading + '<h2>' + name(v, v.id) + '</h2>' + decisions(v) + hide
+        break
+      }
       html =
         heading +
         (odd
@@ -285,13 +304,15 @@ function render() {
         overall(v) +
         '<h3>Mode scores</h3>' +
         (v.master
-          ? `<p>Game Master this round · ${esc(v.master)}${v.party.champions?'':'<br>Next Game Master · <b>'+esc(v.nextMaster)+'</b>'}</p>`
+          ? `<p>Game Master this round · ${esc(v.master)}${v.party.champions ? '' : '<br>Next Game Master · <b>' + esc(v.nextMaster) + '</b>'}</p>`
           : '') +
         scores(v.sessionPlayers ? { ...v, players: v.sessionPlayers } : v)
       break
     }
   }
-  const board = ['Clues', 'Discussion', 'Voting'].includes(v.phase)
+  const board =
+    ['Clues', 'Discussion', 'Voting'].includes(v.phase) &&
+    !(v.phase === 'Clues' && v.settings.quick)
   main.innerHTML = `<div class="${board ? 'split' : ''}" data-mode="${selectedMode}">${v.party ? progress(v) : ''}${panel(html)}
     ${board ? '<div class="local-board">' + notebook(v, true) + '</div>' : ''}</div>`
   const log = main.querySelector('.log')
@@ -309,9 +330,16 @@ main.addEventListener('input', (e) => {
 })
 main.addEventListener('change', (e) => {
   partyChange(e.target)
-  if (['partySource', 'partyFirst'].includes(e.target.name)) {
+  if (['partySource', 'partyFirst', 'partyRotation'].includes(e.target.name)) {
     try {
-      game.edit(e.target.name === 'partyFirst' ? 'first' : 'source', e.target.value)
+      game.edit(
+        e.target.name === 'partyRotation'
+          ? 'rotation'
+          : e.target.name === 'partyFirst'
+            ? 'first'
+            : 'source',
+        e.target.value,
+      )
       render()
     } catch (err) {
       e.target.value = game.view().party.source
@@ -321,9 +349,9 @@ main.addEventListener('change', (e) => {
   }
   enableVote(e.target.form)
   if (e.target.form?.id !== 'setup') return
-  if (['source', 'variant'].includes(e.target.name)) wordSource()
+  if (['source', 'variant'].includes(e.target.name)) wordSource(e.target)
   else {
-    syncMode(e.target.form)
+    syncMode(e.target.form, e.target)
     if (e.target.name === 'count') names()
   }
 })
@@ -336,21 +364,14 @@ main.addEventListener('submit', (e) => {
       selectedMode = f.get('variant')
       game = localGame(
         Array.from({ length: n }, (_, i) => f.get('p' + i)),
-        {
-          variant: selectedMode,
-          undercover: Number(f.get('undercover')),
-          imposters: Number(f.get('imposters')),
-          category: f.get('category') ?? 'Random',
-          hint: f.get('hint') ?? 'Related word',
-          mode: f.get('mode'),
-          system: f.get('system'),
-          final: f.get('final') === 'true',
-        },
+        readConfig(f),
         f.get('source'),
         f.get('firstMaster') ? Number(f.get('firstMaster')) : null,
         lengthOf(f),
+        f.get('rotation'),
       )
-    } else if (e.target.id === 'add') game.edit('add', f.get('name'))
+    } else if (e.target.id === 'reminder') game.remind(f.get('who'))
+    else if (e.target.id === 'add') game.edit('add', f.get('name'))
     else if (e.target.id === 'custom-word') {
       game.choose(f.get('word'), f.get('hint'), f.get('third'))
     } else if (e.target.id === 'discuss') game.discuss(f.get('who'), f.get('text'))
@@ -375,6 +396,21 @@ main.addEventListener('click', (e) => {
         break
       case 'confirm':
         game.advance()
+        break
+      case 'start-decisions':
+        game.startDecisions()
+        break
+      case 'decide-more':
+        game.advance('another')
+        break
+      case 'decide-vote':
+        game.advance('vote')
+        break
+      case 'next-speaker':
+        game.spoken()
+        break
+      case 'resume':
+        game.resume()
         break
       case 'spoken':
         game.advance(true)
@@ -441,7 +477,7 @@ dialog.addEventListener('click', (e) => {
 })
 dialog.addEventListener('change', (e) => {
   partyChange(e.target)
-  if (e.target.form.id === 'match-settings') syncMode(e.target.form)
+  if (e.target.form.id === 'match-settings') syncMode(e.target.form, e.target)
 })
 dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren()

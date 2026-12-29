@@ -2,7 +2,7 @@ import { configure, fitted, pendingVoters, setLength, headcount } from './party.
 import { archive, maxMembers, finished } from './standings.js'
 import { emptyRoom, player, check, clean, defaults, validate } from './room.js'
 import { action, apply, project } from './engine.js'
-import { random } from './roles.js'
+import { rotation as createRotation, updateRotation, rotations } from './rotation.js'
 import { modes } from './modes.js'
 import { customKey } from './words.js'
 
@@ -46,7 +46,14 @@ function customEntry(pool, answer, related, third) {
   return entry
 }
 
-export function localGame(names, settings = {}, source = 'Random', firstMaster = null, length = 0) {
+export function localGame(
+  names,
+  settings = {},
+  source = 'Random',
+  firstMaster = null,
+  length = 0,
+  method = 'Ordered',
+) {
   check(source === 'Random' || source === 'Custom', 'Choose a word source.')
   const custom = source === 'Custom'
   check(Array.isArray(names), 'Enter participant names.')
@@ -63,15 +70,20 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
     new Set(roster.map((p) => nameKey(p.name))).size === roster.length,
     'Use a different name for each participant.',
   )
-  const s = emptyRoom({
-    ...defaults,
-    ...settings,
-    ...modes[settings.variant ?? 'Classic']?.fixed,
-    capacity,
-    clueTime: 0,
-    discussion: 0,
-    ...(custom ? { category: 'Random', hint: 'Related word' } : {}),
-  })
+  const s = emptyRoom(
+    {
+      ...defaults,
+      ...settings,
+      ...modes[settings.variant ?? 'Classic']?.fixed,
+      capacity,
+      clueTime: 0,
+      discussion: 0,
+      ...(custom ? { category: 'Random', hint: 'Related word' } : {}),
+    },
+    true,
+    custom,
+  )
+  check(rotations.includes(method))
   check(
     firstMaster === null ||
       (custom && Number.isInteger(firstMaster) && firstMaster >= 0 && firstMaster < roster.length),
@@ -81,16 +93,14 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
   setLength(s, length)
   s.party.source = source
   function firstRotation(index) {
-    const start = index ?? random(roster.length)
-    s.party.rotation = {
-      queue: [...roster.slice(start), ...roster.slice(0, start)].map((p) => p.id),
-      served: [],
-    }
+    s.party.rotation = createRotation(roster, s.party.rotation?.method ?? method, index)
   }
   if (custom) firstRotation(firstMaster)
   let serial = roster.length
   const nextMaster = () => roster.find((p) => p.id === s.party.rotation.queue[0])
-  let shown = false
+  let shown = false,
+    deciding = false,
+    reminder = null
   const send = (id, type, value, entry) => apply(s, id, action(s, type, value), clock, entry)
   const start = (entry) => {
     for (const p of s.players) p.ready = true
@@ -115,7 +125,7 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
   function prepareRound() {
     editable()
     const n = roster.length - Number(s.party.source === 'Custom')
-    validate(s.settings, n)
+    validate(s.settings, n, true, s.party.source === 'Custom')
     check(n >= modes[s.settings.variant].min, 'Add more active players for this mode.')
     if (s.party.source === 'Custom') s.master = nextMaster()
     s.players = roster.filter((p) => p !== s.master)
@@ -131,6 +141,9 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
       check(value === 'Custom' || roster.length <= 12, 'Remove one participant for Random content.')
       s.party.source = value
       if (value === 'Custom' && !rotation) firstRotation()
+    } else if (type === 'rotation') {
+      check(rotation && rotations.includes(value) && s.party.source === 'Custom')
+      if (value !== rotation.method) updateRotation(rotation, roster, value)
     } else if (type === 'first') {
       const index = roster.findIndex((p) => p.id === value)
       check(index >= 0 && !s.party.customPlayed && s.party.source === 'Custom')
@@ -141,14 +154,7 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
       archive(s, roster[index])
       roster.splice(index, 1)
       delete s.seen[value]
-      if (rotation) {
-        rotation.queue = rotation.queue.filter((id) => id !== value)
-        rotation.served = rotation.served.filter((id) => id !== value)
-        if (!rotation.queue.length) {
-          rotation.queue = rotation.served
-          rotation.served = []
-        }
-      }
+      if (rotation) updateRotation(rotation, roster)
     } else {
       const id = type === 'rename' ? value.id : null
       const name = clean(type === 'rename' ? value.name : value, 18)
@@ -165,18 +171,23 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
         check(roster.length + s.party.departed.length < maxMembers, 'Party roster limit reached.')
         const p = player('local-' + serial++, name)
         roster.push(p)
-        rotation?.queue.push(p.id)
+        if (rotation) updateRotation(rotation, roster)
       }
     }
     s.localController = roster[0].id
     configure(s, fitted(s, s.settings.variant))
   }
+  const shared = () => s.phase === 'Clues' && s.settings.quick
   const seat = () =>
-    s.phase === 'Mode vote'
-      ? pendingVoters(s.poll)[0]
-      : ['Role', 'Clues', 'Voting', 'Final guess'].includes(s.phase)
+    shared()
+      ? reminder
+      : deciding
         ? s.wait[0]
-        : null
+        : s.phase === 'Mode vote'
+          ? pendingVoters(s.poll)[0]
+          : ['Role', 'Clues', 'Voting', 'Final guess'].includes(s.phase)
+            ? s.wait[0]
+            : null
   function view() {
     if (choosing())
       return { phase: 'Choose word', round: s.round + 1, handoff: !shown, name: s.master.name }
@@ -196,6 +207,11 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
       delete v.hint
     }
     if (!id) v.id = null
+    if (shared()) {
+      v.reminder = !!reminder
+      if (!reminder) delete v.out
+    }
+    if (deciding) v.deciding = true
     if (s.master && s.phase === 'Results') {
       v.sessionPlayers = roster.map(({ history, ...p }) => structuredClone(p))
       v.master = s.master.name
@@ -237,21 +253,42 @@ export function localGame(names, settings = {}, source = 'Random', firstMaster =
     hide() {
       shown = false
     },
+    startDecisions() {
+      check(s.phase === 'Discussion' && s.decisions && !deciding)
+      deciding = true
+      shown = false
+    },
+    remind(id) {
+      check(shared() && !reminder && s.active.includes(id))
+      reminder = id
+      shown = false
+    },
+    resume() {
+      check(shared() && reminder && shown)
+      reminder = null
+      shown = false
+    },
+    spoken() {
+      check(shared() && !reminder)
+      send(s.wait[0], 'clue', true)
+    },
     advance(value) {
       const id = seat()
-      check(id && shown, 'Pass the device and reveal the screen first.')
+      check(id && shown && !shared(), 'Pass the device and reveal the screen first.')
       const type = {
         'Mode vote': 'modeVote',
+        Discussion: 'decision',
         Role: 'confirm',
         Clues: 'clue',
         Voting: 'vote',
         'Final guess': 'guess',
       }[s.phase]
       send(id, type, value)
+      if (s.phase !== 'Discussion') deciding = false
       shown = false
     },
     discuss(id, text) {
-      check(s.phase === 'Discussion')
+      check(s.phase === 'Discussion' && !deciding)
       send(id, 'chat', text)
     },
     another() {

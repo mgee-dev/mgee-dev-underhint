@@ -1,3 +1,4 @@
+import { advanceMaster } from './rotation.js'
 import { rules } from './modes.js'
 
 // Compact per-mode rows keep the lobby well below the transport frame limit.
@@ -38,12 +39,7 @@ export function recordMatch(s) {
   if (master) {
     master.masters++
     party.customPlayed = true
-    const rotation = party.rotation
-    rotation.served.push(rotation.queue.shift())
-    if (!rotation.queue.length) {
-      rotation.queue = rotation.served
-      rotation.served = []
-    }
+    advanceMaster(party.rotation, master.id, [...s.players.map((p) => p.id), master.id])
   }
   const m = rules(s)
   const record = {
@@ -76,6 +72,7 @@ export function partyView(s) {
   if (!['Lobby', 'Results', 'Mode vote', 'Summary'].includes(s.phase)) return result
   Object.assign(result, { source, method, avoid })
   if (rotation && source === 'Custom') {
+    result.rotation = rotation.method
     result.next = rotation.queue[0]
     result.first = !s.party.customPlayed
   }

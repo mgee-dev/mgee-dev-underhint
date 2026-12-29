@@ -1,6 +1,6 @@
 import { modes } from '../game/modes.js'
 import { maxMembers } from '../game/standings.js'
-import { check } from '../game/room.js'
+import { check, validate } from '../game/room.js'
 export const recovery = 600000,
   lifetime = 4 * 3600000
 export function rate(peer, now) {
@@ -38,6 +38,11 @@ function validParty({ party, phase, poll, round }) {
   return true
 }
 export function validView(view, last, id) {
+  try {
+    validate(view?.settings, view?.players?.length)
+  } catch {
+    return false
+  }
   return (
     view?.id === id &&
     Object.hasOwn(modes, view.settings?.variant) &&

@@ -1,3 +1,4 @@
+import { compatible } from './gameplay.js'
 import { modes, fitRoles } from './modes.js'
 import { defaults, validate, check } from './room.js'
 import { random } from './roles.js'
@@ -20,7 +21,7 @@ export function resetReady(s) {
 }
 export function configure(s, settings) {
   check(!finished(s.party), 'Tournament complete.')
-  validate(settings, headcount(s))
+  validate(settings, headcount(s), !!s.localController, s.party.source === 'Custom')
   const last = s.settings.variant
   if (s.round && last !== settings.variant)
     check(eligible(headcount(s)).includes(settings.variant), 'Not enough players for this game.')
@@ -50,7 +51,7 @@ export function fitted(s, variant, n = headcount(s)) {
     if (s.party.source === 'Custom')
       Object.assign(settings, { category: 'Random', hint: 'Related word' })
   }
-  return fitRoles(settings, count)
+  return compatible(fitRoles(settings, count), !!s.localController, s.party.source === 'Custom')
 }
 function choose(s, variant) {
   configure(s, fitted(s, variant))
@@ -135,6 +136,9 @@ export function clearMatch(s) {
     'wait',
     'master',
     'previous',
+    'turns',
+    'decisions',
+    'retryPass',
   ])
     delete s[key]
   s.phase = 'Lobby'

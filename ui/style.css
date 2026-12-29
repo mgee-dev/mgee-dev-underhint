@@ -1729,3 +1729,39 @@ dialog [role='alert']:empty {
 .local-handoff dialog {
   display: none;
 }
+
+/* Shared spoken turns and private, simultaneous clue passes */
+.rule-note {
+  display: block;
+  line-height: 1.5;
+  padding-block: 0.6rem;
+}
+.game-summary {
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+}
+.game-summary dd {
+  max-width: 36ch;
+  overflow-wrap: anywhere;
+}
+.anonymous-clue,
+.spoken-board li {
+  border-bottom: 1px solid var(--line);
+  padding: 0.7rem 0;
+  overflow-wrap: anywhere;
+}
+.anonymous-clue {
+  color: var(--ink);
+  margin: 0;
+}
+.spoken-board > button {
+  width: 100%;
+}
+.spoken-board ol {
+  padding-left: 1.8rem;
+  color: var(--muted);
+}
+.spoken-board .speaking {
+  color: var(--accent);
+  font-weight: 700;
+}

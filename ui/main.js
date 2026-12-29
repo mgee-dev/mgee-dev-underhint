@@ -97,7 +97,7 @@ function modal(name, title, body) {
   const form = dialog.querySelector('form:has([name=variant])')
   if (form && name !== 'selection') {
     syncMode(form)
-    form.addEventListener('change', () => syncMode(form))
+    form.addEventListener('change', (e) => syncMode(form, e.target))
   }
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
@@ -194,7 +194,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Privacy',
-          `<p>Only share your room code with people you trust. The host runs the game and can inspect roles, votes and messages.</p><p>Encrypted messages travel through ppng.io. The relay can see network addresses, timing and sizes. Service is best effort.</p><p>Room recovery lives in this tab. Leaving clears it. Preferences stay on your device. No analytics or microphone access.</p>`,
+          `<p>Only share your room code with people you trust. The host runs the game and can inspect roles, decisions, votes and messages, including the senders of anonymous clues.</p><p>Encrypted messages travel through ppng.io. The relay can see network addresses, timing and sizes. Service is best effort.</p><p>Room recovery lives in this tab. Leaving clears it. Preferences stay on your device. No analytics or microphone access.</p>`,
         )
       case 'settings':
         return modal(
@@ -244,6 +244,9 @@ document.addEventListener('click', async (e) => {
       }
       case 'ready':
         return connection.command(a, !v.players.find((p) => p.id === v.id).ready)
+      case 'decide-vote':
+      case 'decide-more':
+        return connection.command('decision', a === 'decide-more' ? 'another' : 'vote')
       case 'spoken':
         return connection.command('clue', true)
       case 'skip':

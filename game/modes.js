@@ -5,7 +5,8 @@ import { pairs, questions } from './content.js'
 const ordinary = (s, id) => {
   if (!s.spies.includes(id)) return { role: 'Ordinary', word: s.entry.word }
   const card = { role: 'Imposter' }
-  if (s.settings.hint === 'Related word') card.hint = s.entry.hint
+  if (s.settings.hint === 'Related word' && s.settings.difficulty !== 'Blind')
+    card.hint = s.entry.hint
   if (s.settings.hint === 'Category only') card.hint = s.entry.category
   return card
 }
@@ -41,7 +42,7 @@ export const modes = {
     fixed: { undercover: 1 },
     guess: true,
     description: 'One shared word. Imposters blend in with a hint or no word.',
-    win: 'Catch an imposter to win. A tie saves them. An optional final guess can steal the win.',
+    win: 'Catch an imposter to win. By default a tie saves them. An optional final guess can steal the win.',
   },
   Undercover: {
     ...base,
@@ -52,7 +53,7 @@ export const modes = {
     team: 'Undercover players',
     role: (s, id) => (s.spies.includes(id) ? 'Undercover' : 'Ordinary'),
     description: 'Two related words. Nobody knows which side they’re on.',
-    win: 'Identify someone with the minority word. A tie or wrong accusation gives Undercover the win.',
+    win: 'Identify someone with the minority word. By default a tie or wrong accusation gives Undercover the win.',
   },
   'Odd Question': {
     ...base,
@@ -64,7 +65,7 @@ export const modes = {
       word: s.spies.includes(id) ? s.entry.other : s.entry.word,
     }),
     description: 'Answer privately. Compare everyone’s answers with the majority question.',
-    win: 'Catch someone who answered the other question. A tie or wrong accusation lets them escape.',
+    win: 'Catch someone who answered the other question. By default a tie or wrong accusation lets them escape.',
   },
   'Double Deception': {
     ...base,
@@ -104,7 +105,7 @@ export const modes = {
         ? { role: 'Insider', word: s.entry.word }
         : { role: 'Group', hint: s.entry.hint },
     description: 'One Insider knows the word. Everyone else gets the same hint.',
-    win: 'Find the Insider. A tie or a wrong accusation gives the Insider the win.',
+    win: 'Find the Insider. By default a tie or a wrong accusation gives the Insider the win.',
   },
 }
 export const rules = (s) => modes[s.settings.variant]
@@ -120,8 +121,12 @@ export function fitRoles(settings, n) {
 }
 export function deal(s, ids, entry) {
   const m = rules(s)
-  s.entry = entry ?? (m.pool === 'bank' ? draw(s.settings.category, s.used) : pick(m.pool, s.used))
-  s.spies = assign(ids, m.count(s.settings), s.previous)
+  s.entry =
+    entry ??
+    (m.pool === 'bank'
+      ? draw(s.settings.category, s.used, s.settings.difficulty)
+      : pick(m.pool, s.used))
+  s.spies = assign(ids, m.count(s.settings), s.previous, s.settings.assignment, s.party.records)
   s.covers =
     m.pool === 'pairs'
       ? [...s.spies]

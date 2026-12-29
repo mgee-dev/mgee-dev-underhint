@@ -1,3 +1,4 @@
+import { gameSummary } from './gameplay.js'
 import { nextMode, progress, ledger, poll, champion, recap, overall } from './party.js'
 import { summary, discussion, history, majority, ballot, reveal } from './mode.js'
 import { badge } from './presentation.js'
@@ -67,13 +68,13 @@ function lobby(v, host, code) {
     ['Communication', s.mode],
     ['Format', m.passes === 1 ? 'One private answer' : s.system + ' · 2 minimum'],
     [m.passes === 1 ? 'Answer timer' : 'Clue timer', s.clueTime ? s.clueTime + 's' : 'Unlimited'],
-    ['Discussion', s.discussion ? s.discussion + 's' : 'Unlimited'],
+    s.control === 'Host' && ['Discussion', s.discussion ? s.discussion + 's' : 'Unlimited'],
     ['Voting', s.voting + 's'],
     m.guess && ['Final guess', s.final ? 'On' : 'Off'],
   ]
     .filter(Boolean)
     .map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`)
-    .join('')}</dl></section></aside></div>${ledger(v)}`
+    .join('')}</dl>${gameSummary(s)}</section></aside></div>${ledger(v)}`
 }
 
 export function role(v) {
@@ -130,9 +131,16 @@ export function notebook(v, local = false) {
   return `<aside class="panel board"><h3>${icon('chat')}${odd ? 'Answers' : 'Clue board'}</h3>${v.clues
     .map((pass, i) => {
       const live = current && i === v.pass - 1
+      if (v.settings.anonymous) {
+        const title = odd ? 'Answers' : 'Clue Round ' + (i + 1)
+        const body = live
+          ? '<small>Locked until everyone finishes or time runs out.</small>'
+          : pass.map((c) => `<p class="anonymous-clue">${esc(c.text)}</p>`).join('')
+        return `<h4>${title}<small>Anonymous</small></h4>${body}`
+      }
       const entries = new Map(pass.map((c) => [c.id, c]))
       return `<h4>${odd ? 'Private answers' : 'Clue Round ' + (i + 1)}<small>${live ? pass.length + ' / ' + v.active.length : 'Complete'}</small></h4>
-    ${v.order
+    ${(live ? (v.turns ?? v.order) : simultaneous ? v.order : pass.map((c) => c.id))
       .filter((id) => entries.has(id) || (live && v.active.includes(id)))
       .map((id) => {
         const c = entries.get(id)
@@ -194,7 +202,7 @@ function controls(v, host) {
             ? `${s.mode !== 'Spoken' ? `<form id="clue">${field('text', 'Your clue', 48, 'Type a subtle clue…')}${submit('Submit clue', 'send')}</form>` : ''}
         ${seq && s.mode !== 'Typed' ? btn('spoken', 'I gave my clue aloud', 'chat', s.mode === 'Spoken' ? 'primary' : '') : ''}
         ${btn('skip', 'Skip turn', '', 'plain')}`
-            : v.clues.at(-1).some((c) => c.id === v.id)
+            : s.anonymous || v.clues.at(-1).some((c) => c.id === v.id)
               ? waiting('Clue recorded')
               : '<p>Watch the board for your turn.</p>'
         }`

@@ -6,6 +6,7 @@
     "start": "python3 -m http.server 3000 --bind 0.0.0.0",
     "map": "node tools/map.js",
     "test": "node --test --test-reporter=dot tests/*.test.js",
+    "fairness": "node tests/fairness.js",
     "browser": "node tests/browser.cjs",
     "check": "npm run map && npm test && npm run browser"
   }
