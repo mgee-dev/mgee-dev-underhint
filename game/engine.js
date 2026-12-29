@@ -1,8 +1,19 @@
+import {
+  configure,
+  selectMode,
+  modeVote,
+  resolvePoll,
+  pollView,
+  clearMatch,
+  setLength,
+  resetReady,
+} from './party.js'
+import { partyView, recordMatch, finished } from './standings.js'
 import { random } from './roles.js'
 import { check, clean, validate, remove } from './room.js'
 import { rules, minimum, deal } from './modes.js'
 import { clue, shareClues } from './clues.js'
-import { score, leaders, switchScores } from './scoring.js'
+import { score, leaders } from './scoring.js'
 
 function phase(s, name, seconds, now, wait = []) {
   s.phase = name
@@ -11,6 +22,8 @@ function phase(s, name, seconds, now, wait = []) {
   s.wait = wait
 }
 function start(s, now, localEntry) {
+  check(!finished(s.party), 'Tournament complete.')
+  validate(s.settings, s.players.length)
   const ids = s.players.map((p) => p.id)
   check(
     ids.length >= minimum(s.settings),
@@ -20,6 +33,12 @@ function start(s, now, localEntry) {
     s.players.every((p) => p.online && p.ready),
     'Everyone must be online and ready.',
   )
+  const previous = s.party.records[0]
+  if (previous?.variant === s.settings.variant) {
+    s.previous = previous.players
+      .filter((p) => !['Ordinary', 'Group'].includes(p.role))
+      .map((p) => p.id)
+  }
   s.round++
   deal(s, ids, localEntry)
   s.clues = []
@@ -71,7 +90,9 @@ function submit(s, id, text, now) {
   if (!s.wait.length) s.remaining.length ? nextTurn(s, now) : nextPass(s, now)
 }
 function finish(s, now, guess) {
+  check(s.party.completed === s.round - 1)
   score(s, guess)
+  recordMatch(s)
   phase(s, 'Results', 0, now)
 }
 function count(s, now) {
@@ -121,6 +142,7 @@ export function tick(s, now = Date.now()) {
     if (!skip.length) return false
     for (const id of skip) submit(s, id, 'Skipped', now)
   } else if (!due) return false
+  else if (s.phase === 'Mode vote') resolvePoll(s)
   else if (s.phase === 'Role') nextPass(s, now)
   else if (s.phase === 'Discussion') vote(s, now)
   else if (s.phase === 'Voting') count(s, now)
@@ -154,13 +176,24 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
   const host = id === (s.localController ?? 'host'),
     v = a.value
   switch (s.phase + '/' + a.type) {
-    case 'Lobby/settings':
+    case 'Lobby/settings': {
       check(host)
-      validate(v, s.players.length)
-      if (v.variant !== s.settings.variant) switchScores(s, v.variant)
-      s.settings = v
-      for (const guest of s.players) guest.ready = guest.id === id
-      s.stage++
+      const changed = v?.variant !== s.settings.variant
+      configure(s, v)
+      if (changed) s.party.method = 'Manual'
+      break
+    }
+    case 'Lobby/format':
+      check(host)
+      setLength(s, v)
+      resetReady(s)
+      break
+    case 'Lobby/selectMode':
+      check(host)
+      selectMode(s, v, now)
+      break
+    case 'Mode vote/modeVote':
+      modeVote(s, id, v)
       break
     case 'Lobby/kick':
       check(host)
@@ -209,10 +242,15 @@ export function apply(s, id, a, now = Date.now(), localEntry) {
       check(s.accused === id)
       finish(s, now, v === null ? '' : clean(v, 80))
       break
+    case 'Results/recap':
+      check(host && finished(s.party))
+      clearMatch(s)
+      s.phase = 'Summary'
+      break
     case 'Results/rematch':
       check(host)
-      phase(s, 'Lobby', 0, now)
-      for (const guest of s.players) guest.ready = guest.id === id
+      check(!finished(s.party), 'Tournament complete.')
+      clearMatch(s)
       break
     default:
       check(false)
@@ -230,6 +268,7 @@ export function project(s, id) {
   const view = {
     id,
     phase,
+    party: partyView(s),
     rev,
     round,
     stage,
@@ -250,7 +289,9 @@ export function project(s, id) {
       }),
     ),
   }
-  if (phase === 'Lobby') return view
+  if (phase === 'Mode vote') view.poll = pollView(s, id)
+  if (phase === 'Lobby' || phase === 'Mode vote' || phase === 'Summary')
+    return structuredClone(view)
   const m = rules(s)
   view.active = s.active
   view.out = s.out
@@ -265,7 +306,7 @@ export function project(s, id) {
   view.pass = s.pass
   if (phase === 'Discussion') view.canExtend = canExtend(s)
   view.clues = shareClues(s)
-  view.chat = s.chat
+  if (phase !== 'Results') view.chat = s.chat
   if (phase === 'Results') {
     view.result = {
       roles: Object.fromEntries(s.order.map((id) => [id, m.role(s, id)])),

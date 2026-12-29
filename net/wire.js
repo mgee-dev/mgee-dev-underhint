@@ -1,5 +1,5 @@
 import { endpoint, pause, backoff } from './pipe.js'
-export const version = 2
+export const version = 3
 export const initial = () => ({ sent: 0, received: 0, active: null, next: null })
 
 // Stop-and-wait with one active frame and one bounded pending slot.

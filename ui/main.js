@@ -1,3 +1,4 @@
+import { format, lengthOf, chooser, readChoice, partyChange, overall } from './party.js'
 import { present, skipMotion, badge } from './presentation.js'
 import { modes } from '../game/modes.js'
 import { picker, syncMode, summary, enableVote } from './mode.js'
@@ -52,7 +53,7 @@ function render(next) {
   const input = $('main input[type=text],main input:not([type]),main input:checked')
   const typed = input?.value
   if (
-    (changed && ['role', 'rules', 'scores'].includes(screen)) ||
+    (changed && ['role', 'rules', 'scores', 'selection'].includes(screen)) ||
     (screen === 'role' && next?.status !== 'Connected')
   )
     dialog.close()
@@ -94,7 +95,7 @@ function modal(name, title, body) {
   screen = name
   dialog.innerHTML = `<div class="bar"><h2 id="modal-title">${title}</h2>${symbol('close', 'Close', 'close')}</div>${body}<div id="error" role="alert"></div>`
   const form = dialog.querySelector('form:has([name=variant])')
-  if (form) {
+  if (form && name !== 'selection') {
     syncMode(form)
     form.addEventListener('change', () => syncMode(form))
   }
@@ -152,7 +153,10 @@ const toggle = (key, text) =>
 dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren()
 })
-document.addEventListener('change', (e) => enableVote(e.target.form))
+document.addEventListener('change', (e) => {
+  partyChange(e.target)
+  enableVote(e.target.form)
+})
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('button')?.dataset.do
   if (!a) return
@@ -176,7 +180,7 @@ document.addEventListener('click', async (e) => {
         return modal(
           a,
           'Create room',
-          `<form id="create">${nickname()}${picker(a === 'choose' ? $('.preview').dataset.mode : undefined)}<details><summary>Advanced settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
+          `<form id="create">${nickname()}${format()}${picker(a === 'choose' ? $('.preview').dataset.mode : undefined)}<details><summary>Advanced settings</summary>${config(defaults)}</details>${submit('Create room', 'plus')}</form>`,
         )
       case 'join':
         return modal(
@@ -198,6 +202,8 @@ document.addEventListener('click', async (e) => {
           'Settings',
           `<form id="settings">${toggle('reduce', 'Reduce motion')}${toggle('large', 'Larger text')}${toggle('remember', 'Remember my nickname')}${submit('Save settings')}</form>`,
         )
+      case 'choose-mode':
+        return modal('selection', 'Next game', chooser(v))
       case 'rules':
         return modal(
           a,
@@ -224,7 +230,7 @@ document.addEventListener('click', async (e) => {
         }
         return
       case 'scores':
-        return modal(a, 'Scoreboard', scores(v))
+        return modal(a, 'Scoreboard', overall(v) + scores(v))
       case 'role':
         return modal(a, 'Private role', role(v))
       case 'copy': {
@@ -267,13 +273,18 @@ document.addEventListener('submit', async (e) => {
         store(prefs)
       }
       await begin(
-        id === 'create' ? hostRoom(name, readConfig(form)) : await joinRoom(name, form.get('code')),
+        id === 'create'
+          ? hostRoom(name, readConfig(form), lengthOf(form))
+          : await joinRoom(name, form.get('code')),
       )
     } else if (id === 'settings') {
       for (const k of ['reduce', 'large', 'remember']) prefs[k] = form.has(k)
       if (!prefs.remember) delete prefs.name
       store(prefs)
       applyPrefs(prefs)
+      dialog.close()
+    } else if (id === 'selection') {
+      connection.command('selectMode', readChoice(form))
       dialog.close()
     } else if (id === 'rules') {
       connection.command('settings', readConfig(form))

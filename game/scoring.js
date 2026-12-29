@@ -1,3 +1,4 @@
+import { columns } from './standings.js'
 import { rules } from './modes.js'
 import { matches } from './words.js'
 export function leaders(votes) {
@@ -33,7 +34,7 @@ export const ranking = (players) =>
 export function switchScores(s, variant) {
   for (const p of s.players) {
     p.history ??= {}
-    const stats = ['rounds', 'wins', 'ordinary', 'imposter', 'correct', 'steals']
+    const stats = columns
     p.history[s.settings.variant] = Object.fromEntries(stats.map((key) => [key, p[key]]))
     for (const key of stats) p[key] = p.history[variant]?.[key] ?? 0
   }

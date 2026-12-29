@@ -1,3 +1,4 @@
+import { setLength } from '../game/party.js'
 import { apply, project, tick, action } from '../game/engine.js'
 import { room, add, check, remove } from '../game/room.js'
 import { channel, code, token, pair, exchange, parseCode, validCode } from './crypto.js'
@@ -5,13 +6,17 @@ import { endpoint, piping, pause, backoff } from './pipe.js'
 import { wire, initial, version } from './wire.js'
 import { rate, presence, validView, recovery, lifetime } from './protocol.js'
 
-export const hostRoom = (name, settings) => ({
-  host: true,
-  code: code(),
-  game: room(name, settings),
-  peers: {},
-  expires: Date.now() + lifetime,
-})
+export function hostRoom(name, settings, length = 0) {
+  const game = room(name, settings)
+  setLength(game, length)
+  return {
+    host: true,
+    code: code(),
+    game,
+    peers: {},
+    expires: Date.now() + lifetime,
+  }
+}
 export async function joinRoom(name, input) {
   const roomCode = parseCode(input)
   check(validCode(roomCode), 'Enter a 12-character code or all 16 characters for an older room.')

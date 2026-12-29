@@ -1,3 +1,4 @@
+import { nextMode, progress, ledger, poll, champion, recap, overall } from './party.js'
 import { summary, discussion, history, majority, ballot, reveal } from './mode.js'
 import { badge } from './presentation.js'
 import { modes, minimum, rules } from '../game/modes.js'
@@ -50,7 +51,7 @@ function lobby(v, host, code) {
           missing.map((p) => esc(p.name) + (p.online ? '' : ' (offline)')).join(', ')
         : 'Everyone is ready'
   return `<section class="invite"><div><small>Private room code</small><div class="code">${pretty(code)}</div></div>${btn('copy', 'Copy code', 'copy')}<small>Share privately with your group.</small></section>
-  <div class="split"><section class="panel">
+  ${nextMode(v, host)}<div class="split"><section class="panel">
   <h3>${icon('users')}Players <small>${v.players.length} / ${s.capacity}</small></h3>${roster(v, host)}
   <div class="bottom"><small role="status">${reason}</small>${host ? btn('start', 'Start game', 'enter', 'primary', needed > 0 || !ready) : btn('ready', me.ready ? 'Ready · Undo' : 'Ready up', 'check', me.ready ? '' : 'primary')}</div></section>
   <aside>
@@ -72,7 +73,7 @@ function lobby(v, host, code) {
   ]
     .filter(Boolean)
     .map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`)
-    .join('')}</dl></section></aside></div>`
+    .join('')}</dl></section></aside></div>${ledger(v)}`
 }
 
 export function role(v) {
@@ -211,8 +212,8 @@ function controls(v, host) {
 }
 function results(v, host) {
   const actions = `<div class="again">
-  ${btn('scores', 'Session scoreboard', 'trophy')}${host ? btn('rematch', 'Play again', '', 'primary') : '<p>Waiting for the host to play again.</p>'}</div>`
-  return `<section class="panel results">${reveal(v, actions)}</section>`
+  ${btn('scores', 'Session scoreboard', 'trophy')}${host ? (v.party.champions ? btn('recap', 'Final standings', '', 'primary') : btn('rematch', 'Party lobby', '', 'primary')) : '<p>Waiting for the host.</p>'}</div>`
+  return `<section class="panel results">${champion(v)}${reveal(v, actions)}${overall(v)}</section>`
 }
 export function game({ view: v, host, code, status, pending }) {
   if (!host && status !== 'Connected')
@@ -225,15 +226,20 @@ export function game({ view: v, host, code, status, pending }) {
         : v.phase === 'Clues' && rules(v).passes === 1
           ? 'Answers'
           : v.phase
-  const content = lobbyOpen
-    ? lobby(v, host, code)
-    : v.phase === 'Role'
-      ? `<section class="panel center">${v.wait.includes(v.id) ? role(v) + btn('confirm', 'Got it', 'check', 'primary') : waiting('Role confirmed · Waiting for the group')}</section>`
-      : v.phase === 'Results'
-        ? results(v, host)
-        : `<div class="split"><section class="panel controls">${history(v)}${controls(v, host)}</section>${notebook(v)}</div>`
+  const content =
+    v.phase === 'Mode vote'
+      ? poll(v)
+      : v.phase === 'Summary'
+        ? recap(v)
+        : lobbyOpen
+          ? lobby(v, host, code)
+          : v.phase === 'Role'
+            ? `<section class="panel center">${v.wait.includes(v.id) ? role(v) + btn('confirm', 'Got it', 'check', 'primary') : waiting('Role confirmed · Waiting for the group')}</section>`
+            : v.phase === 'Results'
+              ? results(v, host)
+              : `<div class="split"><section class="panel controls">${history(v)}${controls(v, host)}</section>${notebook(v)}</div>`
   return `<section class="room" data-mode="${esc(v.settings.variant)}"><div class="bar"><div><small class="accent">${badge(v.settings.variant)}${esc(v.settings.variant)} · ${lobbyOpen ? esc(status) : 'Match ' + v.round}</small><h2>${title}</h2></div>
   ${v.deadline ? '<span role="timer" class="timer"></span>' : ''}
-  <div class="tools">${!lobbyOpen && v.phase !== 'Results' && v.active.includes(v.id) ? symbol('role', 'View my role', 'eye') : ''}${symbol('scores', 'Scoreboard', 'trophy')}${symbol('leave', 'Leave room', 'enter')}</div></div>
-  <fieldset ${pending ? 'disabled' : ''}>${content}</fieldset><div role="status" class="pending">${pending ? 'Sending…' : ''}</div></section>`
+  <div class="tools">${v.phase !== 'Results' && v.active?.includes(v.id) ? symbol('role', 'View my role', 'eye') : ''}${symbol('scores', 'Scoreboard', 'trophy')}${lobbyOpen || v.phase === 'Summary' ? btn('leave', host ? 'End party' : 'Leave room', '', 'plain') : symbol('leave', 'Leave room', 'enter')}</div></div>
+  ${progress(v)}<fieldset ${pending ? 'disabled' : ''}>${content}</fieldset><div role="status" class="pending">${pending ? 'Sending…' : ''}</div></section>`
 }

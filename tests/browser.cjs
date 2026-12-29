@@ -1,6 +1,7 @@
 const { chromium } = require('playwright')
 const { spawn } = require('node:child_process')
 const assert = require('node:assert/strict')
+const party = require('./party.cjs')
 const real = process.env.PUBLIC_RELAY === '1'
 const url = 'http://127.0.0.1:39127/'
 const server = spawn('python3', ['-m', 'http.server', '39127', '--bind', '127.0.0.1'], {
@@ -50,8 +51,10 @@ async function departures(pages) {
   await click(guest, 'leave')
   await click(guest, 'exit')
   await guest.locator('[data-do="create"]').waitFor()
-  await host.getByText('Agent 1', { exact: true }).waitFor({ state: 'detached' })
-  assert.equal(await host.locator('.row').count(), pages.length - 1)
+  if(!await host.locator('.recap').count()){
+    await host.locator('.row').getByText('Agent 1', { exact: true }).waitFor({ state: 'detached' })
+    assert.equal(await host.locator('.row').count(), pages.length - 1)
+  }else assert.equal(await host.locator('.ledger section:first-child > div > details').count(),pages.length)
   await click(host, 'leave')
   await click(host, 'exit')
   await Promise.all(
@@ -115,6 +118,7 @@ async function run(b, n, legacy = false) {
     } else {
       await click(h, 'create')
       await h.fill('[name=name]', 'Host')
+      if(!real && n!==6)await h.selectOption('[name=length]','3')
       await h.click('summary')
       await checkPasses(h)
       await h.selectOption('[name=capacity]', String(n))
@@ -224,6 +228,7 @@ async function run(b, n, legacy = false) {
     await click(h, 'rematch')
     await Promise.all(pages.map((p) => phase(p, 'Room lobby')))
     console.log(n, 'players completed typed round and rematch')
+    if(!real && !legacy && n!==6)await party.online(pages, { rooms, phase, form, code })
     await departures(pages)
   } catch (e) {
     console.error(
@@ -525,6 +530,7 @@ async function runCustom(b, count) {
       await runLocal(b, true)
       await runCustom(b, 3)
       await runCustom(b, 12)
+      await party.local(b, url, errors)
       await require('./presentation.cjs')(b,url)
       await require('./modes.cjs')(b,{url,rooms,pipe,click,phase,form,errors})
     }

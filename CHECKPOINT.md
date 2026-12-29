@@ -1,19 +1,19 @@
 # Development checkpoint
 
-## Presentation Engine 2.0
+## Party Engine 3.0
 
-Branch `feature/presentation-engine-2` starts from main at `66f86fd` after PR #8. See [architecture](docs/architecture.md), [rules](docs/rules.md), [privacy limits](docs/security.md) and the [module map](docs/map.md).
+Branch `feature/party-engine-3` starts at `d486aa8` after PR #9. See [architecture](docs/architecture.md), [rules](docs/rules.md), [security](docs/security.md) and [module map](docs/map.md).
 
-- The six mode insignia open rules and preselected setup paths. Online and Pass & Play share native radio controls, contextual settings, private cards, the newest-first clue board, private ballots, elimination history, results and per-mode standings.
-- `ui/presentation.js` uses incoming DOM only. Role timing is constant, neutral cards use the same markup and black handovers skip motion entirely. Results are skippable and controls remain live. Reduced motion works through the device or game setting.
-- No engine, data, protocol, recovery, encryption or dependency changes. Protocol 2 retains compatible 12- and 16-character invitations. No deployment.
+- `game/party.js` handles eligible modes, stored settings, readiness, private ballots and cleanup. `game/standings.js` maintains the party ledger. `ui/party.js` serves both controllers. Local roster edits and master rotation use stable IDs. No new services, audio or dependencies.
+- Casual has no match target. Tournaments run 1–999 matches. Rank by wins alone with joint champions. Party history keeps the newest 10 records within 22 KiB. There is room for 48 current and former scored identities. No prompts or mode ballot choices enter history.
+- Wire and recovery version 3 require a new room after upgrading. Compatible clients still accept 12- and 16-character invitations. Online ballots close after 45 seconds. Local ballots have no timer. Existing encryption, tab recovery, 64 KiB transport limit and four-hour online room lifetime remain in place.
 
 ## Verification
 
-- `npm run check` passed and regenerated the import map. All 62 Node tests and the Chromium suite passed. Browser coverage includes 3-, 6- and 12-seat simulations, legacy codes, reload during play, post-elimination recovery, departure, private handovers, custom content, rotation, results and rematches across the six modes.
-- `tests/presentation.cjs` checks 320, 390, 768 and 1366 px widths, keyboard selection, neutral cards, disabled voting before selection, result skipping and reduced motion. For nine synthetic screenshots run `UNDERHINT_SHOTS=artifacts/screens npm run browser`. These captures contain no live rooms.
-- Extra local stress run passed 18 full Custom matches with 13 participants across all six modes at 320, 768 and 1366 px. Long names and larger text at 320 px passed overflow, handover and ballot checks. A headless Chromium sample of 100 same-stage discussion renders with 12 seats, 24 clues and up to 40 messages measured 7 ms median and 12.9 ms p95 including layout. This excludes network and paint.
+- `npm run check` passed, including the generated map, all six modes online and offline, legacy invitations and responsive presentation checks. Node passed 72 tests including all ordered mode switches, joint winners, a lost mode-vote receipt across dual reload, departure during voting, replacement seats and bounded history through extended roster churn.
+- Chromium simulated 3- and 12-seat tournaments in a single room each with a private mode ballot, manual selection and final standings. The 3-seat run also reloaded all tabs between games and during voting. Local tournaments passed at 375, 768 and 1280 px with 3, 6 and 12 active players.
+- Extra checks passed a 13-person Custom tournament spanning all six modes and 144 mode ballots. Everyone played 12 matches and served once. A 320 px browser check passed duplicate-name rejection, roster changes, minimum player locks, manual switching and a private first-master handover.
 
 ## Remaining checks
 
-The online browser suite uses an in-memory relay. Live relay, physical keyboards and devices, Firefox and Safari remain unverified for this revision. Review the screenshots and try a real group game before release.
+Browser multiplayer uses an in-memory relay. Live relay performance, physical devices, Safari and Firefox remain unverified for this change. Finish existing rooms before updating. No deployment or merge.
